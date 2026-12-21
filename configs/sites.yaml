@@ -1,0 +1,74 @@
+# Site registry. Coordinates in decimal degrees (WGS84); timezone is for display only
+# (all data is stored in UTC).
+#
+# Simulated sites have no real production data: their power is simulated with pvlib.
+# The PV system parameters below are example defaults; adjust per installation.
+
+simulated_sites:
+  - id: tunis
+    name: Tunis
+    latitude: 36.8065
+    longitude: 10.1815
+    timezone: Africa/Tunis
+    capacity_kwp: 10.0
+    tilt_deg: 30
+    azimuth_deg: 180   # 180 = facing south
+
+  - id: sfax
+    name: Sfax
+    latitude: 34.7406
+    longitude: 10.7603
+    timezone: Africa/Tunis
+    capacity_kwp: 10.0
+    tilt_deg: 30
+    azimuth_deg: 180
+
+  - id: tozeur
+    name: Tozeur
+    latitude: 33.9197
+    longitude: 8.1335
+    timezone: Africa/Tunis
+    capacity_kwp: 10.0
+    tilt_deg: 30
+    azimuth_deg: 180
+
+  - id: gabes
+    name: Gabès
+    latitude: 33.8815
+    longitude: 10.0982
+    timezone: Africa/Tunis
+    capacity_kwp: 10.0
+    tilt_deg: 30
+    azimuth_deg: 180
+
+  - id: bizerte
+    name: Bizerte
+    latitude: 37.2744
+    longitude: 9.8739
+    timezone: Africa/Tunis
+    capacity_kwp: 10.0
+    tilt_deg: 30
+    azimuth_deg: 180
+
+# Real systems from NREL PVDAQ. Fill these in during Day 1 exploration
+# from the PVDAQ system metadata (s3://oedi-data-lake/pvdaq/).
+pvdaq_systems:
+  - id: pvdaq_TODO_1
+    system_id: null      # PVDAQ system id
+    name: TODO
+    latitude: null
+    longitude: null
+    timezone: null       # e.g. America/Denver
+    capacity_kwp: null
+    tilt_deg: null
+    azimuth_deg: null
+
+  - id: pvdaq_TODO_2
+    system_id: null
+    name: TODO
+    latitude: null
+    longitude: null
+    timezone: null
+    capacity_kwp: null
+    tilt_deg: null
+    azimuth_deg: null

@@ -1,0 +1,43 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+wheels/
+
+# --- Virtual environments ---
+.venv/
+venv/
+
+# --- Tooling caches ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Secrets (keep .env.example committed) ---
+.env
+.env.*
+!.env.example
+
+# --- Data (versioned with DVC, not git) ---
+/data/
+# DVC: keep .dvc files and dvc.lock committed; ignore local cache
+.dvc/cache/
+.dvc/tmp/
+
+# --- MLflow ---
+mlruns/
+mlartifacts/
+
+# --- Prefect ---
+.prefect/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
