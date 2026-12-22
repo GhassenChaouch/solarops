@@ -1,0 +1,215 @@
+# Phase 4: monitoring logic
+
+## What was built
+
+Everything in this phase reads one signal: **the performance ratio = measured power ÷
+expected power**. "Expected" is the Phase 3 performance model's out-of-fold prediction.
+A healthy system sits near 1, and each problem bends that ratio its own way.
+
+| Module | What it does |
+|---|---|
+| `monitoring/signals.py` | Daily and hourly ratios, from hours with enough expected power (≥ 0.15 kW/kWp), on local days. Also flags clear days and reads daily rain and snow. |
+| `monitoring/faults.py` | **Detector:** a "dead system" rule plus a two-sided CUSUM. **Cause** from the shape of the loss: dead inverter, partial loss, soiling, shading, snow, over-performance. **Injection** of synthetic faults for testing. |
+| `monitoring/scoring.py` | Injects 25 faults of each kind at each of 4 sites, then scores recall, precision, delay, cause accuracy and false alarms. |
+| `monitoring/soiling.py` | Soiling rate (% of output lost per dry day) from dry periods between washing rains, with a 90% interval. |
+| `monitoring/cleaning.py` | A day-by-day soiling simulation, a rain-aware cleaning rule, a backtest of strategies, and `recommend()` for today's advice. |
+| `monitoring/run.py` + `scripts/run_monitoring.py` | Writes everything to `data/processed/monitoring/`: alerts, scores, soiling, cleaning backtest and plan. These are the hooks for `/alerts` and `/cleaning` in Phase 5. |
+| `configs/monitoring.yaml` | All thresholds, plus costs and the soiling assumption. **Costs are placeholders.** |
+| `notebooks/03_monitoring.ipynb` | Results; figures saved in `docs/figures/phase4/`. |
+
+Run it with:
+
+```
+uv run python scripts/run_monitoring.py
+```
+
+It takes about 1 minute and needs Phase 3's `models/` folder.
+
+## Key decisions and why
+
+**Detection runs on daily ratios, not hourly ones.** Hourly ratios are dominated by
+cloud-timing errors. Summing a day's energy averages most of that out. Hourly detail is
+still used, but only to recognize shading: a few hours of the day hit, the rest fine.
+
+**Each site is compared with its own recent healthy level.** The reference is the median
+of the last 60 days. The noise is a standard deviation computed after removing outliers.
+
+- A first version used the MAD (median absolute deviation) alone. On 30–60 days it
+  underestimated the noise by about 25%, and healthy synthetic data raised false
+  alarms.
+- Days inside an alert are left out of the reference, so a fault never becomes "the
+  new normal".
+
+**CUSUM for small persistent changes, with a minimum shift of 5%.** CUSUM adds up each
+day's deviation beyond a slack. Noise cancels out, while a real shift keeps adding up
+until it crosses the alarm level (8σ).
+
+- The slack is at least half the smallest shift worth an alert. That's the classic
+  CUSUM tuning.
+- Without it, site 1423 got 36 alerts for 1–3% model drifts that nobody would send a
+  technician for. With it, those disappeared.
+- After a data gap longer than 7 days, CUSUM starts over. Without this, the start of
+  1403's half-power fault was dated 8 months too early, across the gap, which made it
+  look like gradual soiling.
+
+**The cause comes from rules, not a classifier.** There are almost no labelled real
+faults to train on, and rules are explainable to a technician:
+
+| Cause | Rule |
+|---|---|
+| dead inverter | the ratio is near 0 |
+| shading | some hours lose ≥ 25% while the median hour loses ≤ 8% |
+| soiling | the first days' deficit is less than half of the last days' |
+| partial loss | a drop that is none of the above |
+| snow | any loss starting within 3 days after ≥ 1 cm of snowfall |
+| over-performance | above expected: likely a sensor or data problem |
+
+The cause is decided 7 days after the alert, which is what an operator would know by
+then. Snow was added after the real data showed that **84 of 96** dead/partial alerts at
+site 4 (Colorado) started just after snowfall.
+
+**The detector is scored on injected faults.** That's the only way to get recall and
+detection delay with known answers. Faults are injected into *healthy windows of real
+data*, so the noise is realistic. The same windows without injection give the
+false-alarm rate. Any real problems left inside those windows count as false alarms, so
+the scores are pessimistic.
+
+**Soiling uses the weather-only expectation, on clear days only.** A dusty site
+pyranometer under-reads just like the panels do, so with it the soiling cancels out of
+the ratio. On cloudy days the weather-only expectation is too noisy, so those days are
+skipped.
+
+**The cleaning rule asks: does today's loss, removed for 30 days, pay for one visit?**
+If a washing rain (≥ 5 mm) is forecast within 7 days, it waits, because rain is free.
+
+## Results
+
+**Fault detection on injected faults** (400 faults per row, 4 sites):
+
+| Fault | Recall | Median delay | Right cause | Recall | Median delay | Right cause |
+|---|---|---|---|---|---|---|
+| | *weather only* | | | *with site sensors* | | |
+| Dead inverter | 0.84 | 0 d | 0.93 | 0.86 | 0 d | 0.90 |
+| Partial loss (10–50%) | 0.85 | 3 d | 0.62 | 0.88 | 1 d | 0.86 |
+| Soiling (0.2–1 %/day) | 0.87 | 13 d | 0.18 | 0.92 | 11 d | 0.55 |
+| Shading (1–3 h) | 0.83 | 9 d | 0.36 | 0.72 | 2.5 d | 0.61 |
+| **All** | **0.85** | 4 d | 0.52 | **0.85** | **1 d** | **0.73** |
+
+| | Weather only | With site sensors |
+|---|---|---|
+| Precision | 0.51 | 0.68 |
+| False alarms per site-year | 8.6 | 3.6 (1.2–2.7 at the PVDAQ sites, 8.2 at 2107) |
+
+- **Recall is the same, everything else is better with sensors.** With the site's
+  sensor, alerts come 3 days sooner on average, the cause is right much more often, and
+  there are 2.4× fewer false alarms. Same lesson as Phase 3: a pyranometer on site is
+  worth more than model tuning.
+- **Dead inverters are missed about 14% of the time.** These are mostly dull winter days
+  without enough usable hours.
+
+**Real alerts:**
+- **1403:** the 5-month half-power period (Oct 2018 to Mar 2019) is caught **the first
+  day data returns**. It's labelled a partial loss at ratio 0.50, about 275 kWh/kWp lost.
+  The "too high" winter of 2019–20 is flagged as over-performance, probably a sensor.
+- **1423:** only over-performance alerts, almost every spring (ratio 1.06–1.56). A dusty
+  or failing pyranometer in the windy season fits this, but it isn't verified.
+- **Site 4:** 94 of 129 alerts are snow.
+- **2107:** about 9 alerts a year, mostly unexplained partial losses. These are
+  unverified: string trips or curtailment on an 893 kW plant would look exactly like
+  this.
+
+**Soiling** (% of output lost per dry day, weather-only expectation):
+
+| Site | Rate | 90% interval | Note |
+|---|---|---|---|
+| 1423 | +0.014 | −0.020 to 0.024 | consistent with no soiling |
+| 1418 | −0.011 | −0.027 to 0.020 | consistent with no soiling |
+| 2107 | **+0.082** | 0.015 to 0.211 | +1.1% jump after rain: modest real soiling |
+| 1403 | +0.14 | −0.05 to 0.46 | too noisy (humid Florida, short dry periods) |
+| 4 | −0.135 | — | snow and melt, not meaningful |
+
+**Validation:** soiling injected into 1423's real data at 0.1 and 0.3 %/day comes back
+as **0.11** and **0.29**. So the method works, and the real sites simply have little
+soiling. That matches Phase 1.
+
+**Cleaning backtest** (10 kWp, real 2017–2025 weather, assumed 0.2 %/day soiling,
+**placeholder prices**), total TND per year of cleaning plus lost energy:
+
+| Site | Never clean | Every 30 days | Every 90 days | Rule | Rule + forecast |
+|---|---|---|---|---|---|
+| Bizerte | 221 | 860 | 387 | 224 | **218** |
+| Tunis | 249 | 888 | 420 | 253 | **240** |
+| Sfax | 418 | 935 | 508 | 372 | **359** |
+| Gabès | 596 | 962 | 559 | **466** | **466** |
+| Tozeur | 677 | 966 | 599 | **522** | **522** |
+
+- **The rule is cheapest everywhere.** Monthly cleaning costs 3–4× more than it saves.
+- **In the rainy north,** the rule cleans less than once a year and is barely better
+  than never cleaning.
+- **In the dry south (Tozeur, Gabès),** it pays: about 2 cleanings a year, saving
+  130–155 TND/year against never cleaning.
+- **The rain forecast only helps where it actually rains.**
+
+## Limitations and known issues
+
+- **Costs are placeholders,** and the Tunisian soiling rate is an assumption. The TND
+  numbers show the method, not real advice. Replace them in `configs/monitoring.yaml`.
+- **Real alerts can't be confirmed without maintenance logs.** That applies to 1423's
+  spring over-performance and to 2107's partial losses.
+- **Shading is the weakest cause:** 1–3 hours barely move the daily ratio. Hourly CUSUMs
+  per hour of day would catch it sooner.
+- **Soiling is often first labelled a partial loss.** At the alarm it has only grown for
+  about 10 days, and a 7-day look can't always tell slow from sudden.
+- **No real fault types beyond these six.** Inverter clipping changes, degradation
+  trends and string-level faults (which need string data) aren't covered.
+- **The simulated Tunisian production already includes 14% generic losses,** which
+  contain some soiling. So the soiling loss is counted partly twice; it's small.
+- **The cleaning backtest uses real future rain as a perfect forecast.** Real forecast
+  errors would reduce the value of waiting for rain a little.
+
+## Interview questions
+
+1. **How do you evaluate a fault detector when you have almost no labelled faults?**
+   - Inject synthetic faults with known start, size and type into healthy windows of real
+     data, so the noise is realistic.
+   - Measure recall, precision, detection delay and cause accuracy.
+   - Run the same windows without injection to measure false alarms.
+   - Then sanity-check on the few known real faults (1403's half-power period).
+2. **Why CUSUM rather than a simple threshold?**
+   - A fixed threshold only catches big drops, or raises constant alarms if set tight.
+   - CUSUM accumulates small persistent deviations, so a 10% loss is caught in about a
+     day while daily noise stays quiet.
+   - The slack and the alarm level trade detection speed against false alarms. I set the
+     slack from the smallest loss worth a site visit (5%).
+3. **What went wrong first, and how did you fix it?**
+   - The MAD underestimated the noise on short windows, causing false alarms, so I
+     switched to a standard deviation after removing outliers.
+   - Tiny model drifts raised alerts, so I added a minimum shift.
+   - CUSUM bridged an 8-month data gap and misdated a fault, so it now resets after gaps.
+   - Snow looked like dead inverters, so I added a snow cause from the weather data.
+4. **Why estimate soiling with the weather-only model, not the site sensor?**
+   - The pyranometer gets dusty too. The expected power then drops along with the actual
+     power, and soiling disappears from the ratio.
+   - The weather-only model doesn't see the dust, so the slide is visible. I use clear
+     days only, to limit its noise.
+5. **How do you decide when to clean?**
+   - Compare the value of the energy the dirt is costing (loss × daily energy × 30 days ×
+     tariff) with the visit cost.
+   - Wait if washing rain is forecast within a week.
+   - In a backtest on 9 years of real Tunisian weather, this beat never cleaning and
+     fixed schedules at every site, with most of the value in the dry south.
+
+## Try it yourself
+
+1. In `configs/monitoring.yaml`, set `faults.min_shift` to `0.0`, then run:
+
+   ```
+   uv run python scripts/run_monitoring.py
+   ```
+
+   Compare the alert counts per site and the false alarms per year with the tables
+   above. Why does a detector need a minimum effect size, not just statistical
+   significance? Put it back to `0.05` afterwards.
+2. In `configs/monitoring.yaml`, change `cleaning.soiling_rate_pct_per_day` to `0.5` and
+   `cost_fixed_tnd` to `20`, then rerun. Does monthly cleaning become worth it anywhere?
+   Which site benefits most from the rule, and why?
