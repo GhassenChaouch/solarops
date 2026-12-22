@@ -1,0 +1,61 @@
+# Phase 4 monitoring settings: fault detection, soiling and cleaning advice.
+# Signal used everywhere: performance ratio = measured power / expected power
+# (expected = Phase 3 performance model, out-of-fold predictions in models/).
+
+signals:
+  min_expected_kw_per_kwp: 0.15   # hours with less expected power are too noisy (dawn, dusk, overcast)
+  min_hours_per_day: 3            # a day needs this many usable hours to get a daily ratio
+  clear_day_min_ratio: 0.8        # clear day: expected energy >= 80% of the clear-sky energy
+
+faults:
+  # Expected power for fault detection: the model with the site's own sensors (sharpest).
+  feature_set: weather_sensors
+  reference_days: 60              # healthy level and noise = median / MAD of the last 60 days
+  min_reference_days: 20
+  dead_ratio: 0.1                 # a day below 10% of expected = inverter / system down
+  cusum_slack_sigma: 0.5          # CUSUM ignores deviations smaller than 0.5 sigma...
+  cusum_alarm_sigma: 6.0          # ...and alarms when the sum of the rest passes 6 sigma
+  recovery_days: 3                # an alert ends after 3 days back near the healthy level
+  recovery_sigma: 1.0
+  # cause of a drop
+  shading_hour_drop: 0.25         # one hour of day at least 25% below its own reference...
+  shading_other_hours_max: 0.08   # ...while the median hour is within 8%
+  soiling_start_end_ratio: 0.5    # gradual: the first days' deficit < half of the last days'
+
+injection:
+  # Synthetic faults added to healthy data to measure detection (precision, recall, delay).
+  sites: [pvdaq_1423, pvdaq_1418, pvdaq_4, dataprize_2107]
+  events_per_kind: 25             # per site and fault kind
+  seed: 42
+  window_before_days: 90          # healthy history before each injected event
+  window_after_days: 30
+  grace_days: 7                   # an alert up to 7 days after the event end still counts
+  kinds:
+    dead_inverter: {duration_days: [1, 5]}
+    partial_loss:  {duration_days: [10, 60], loss: [0.10, 0.50]}
+    soiling:       {duration_days: [30, 90], rate_pct_per_day: [0.2, 1.0]}
+    shading:       {duration_days: [20, 90], loss: [0.30, 0.80], n_hours: [1, 3]}
+
+soiling:
+  # Expected power for soiling: weather-only model. A site sensor gets dusty like the
+  # panels, so with it the soiling cancels out and becomes invisible.
+  feature_set: weather
+  rain_reset_mm: 5.0              # a day with >= 5 mm of rain washes the panels
+  min_dry_days: 14                # dry periods shorter than this are skipped
+  min_clear_days: 7               # clear days needed inside a dry period to fit a slope
+
+cleaning:
+  # !!! PLACEHOLDERS: replace with real Tunisian prices before using the numbers !!!
+  tariff_tnd_per_kwh: 0.25        # PLACEHOLDER: value of one kWh (tariff or avoided purchase)
+  cost_fixed_tnd: 40.0            # PLACEHOLDER: travel + setup per cleaning visit
+  cost_per_kwp_tnd: 3.0           # PLACEHOLDER: labour and water per kWp cleaned
+  # Soiling assumption for sites without measured data (the Tunisian cities).
+  # ASSUMPTION, to replace with a measured rate: dusty arid sites often lose a few
+  # tenths of a percent per day; it depends on dust storms, traffic, tilt, rain.
+  soiling_rate_pct_per_day: 0.2
+  site_soiling_rate_pct_per_day: {}   # per-site overrides, e.g. {tozeur: 0.4}
+  max_loss_pct: 25.0              # soiling loss stops growing here
+  rain_reset_mm: 5.0
+  forecast_days: 7                # look this far ahead for a washing rain
+  payback_days: 30                # clean if the loss avoided over 30 days pays the visit
+  fixed_intervals_days: [30, 90]  # fixed schedules compared in the backtest
