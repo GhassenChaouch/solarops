@@ -4,13 +4,18 @@ End-to-end MLOps platform for solar operations & maintenance: performance monito
 fault and soiling detection, cost-aware panel-cleaning recommendations, and 48-hour
 production forecasts for any location (Tunisian cities are first-class sites).
 
-> 🚧 Work in progress.
+> The app (data, models, monitoring, API, dashboard) is built. The MLOps layer (MLflow,
+> DVC, Prefect, Docker, CI/CD, cloud) comes next.
 
-## Features (planned)
+## Features
 
-- **Monitoring**: actual vs. expected production, with alerts for faults, soiling and shading.
-- **Cleaning scheduler**: recommend cleaning only when it pays off, using the rain forecast.
-- **Forecasting**: 1–48h ahead production forecasts, evaluated against baselines.
+- **Monitoring**: expected vs actual production, with alerts for dead inverters, partial
+  losses, soiling, shading, snow and over-performance (sensor problems).
+- **Cleaning advice**: clean only when it pays, at the economic threshold, unless rain is
+  forecast. STEG tariff and installer prices from public sources.
+- **Forecasting**: power 1-48 h ahead for any location, from the live ECMWF forecast,
+  scored against persistence, physics and clear-sky baselines.
+- **Sales quotes**: yearly yield (P90), STEG bill before/after, PROSOL subsidy, payback.
 
 ## Data sources
 
@@ -20,23 +25,70 @@ production forecasts for any location (Tunisian cities are first-class sites).
 
 ## Architecture
 
-_TODO_
+```
+PVDAQ + Open-Meteo --> ingestion (Phase 2) --> data/processed/*.parquet
+                                                  |
+                        features/build.py  (one feature pipeline: training AND serving)
+                                                  |
+             models/ (Phase 3: performance + forecast LightGBM, metrics.json)
+                                                  |
+      monitoring/ (Phase 4: alerts, soiling, cleaning) --> data/processed/monitoring/
+                                                  |
+                  api/ (FastAPI: reads models + outputs, live Open-Meteo)
+                                                  |
+                  dashboard/ (Streamlit: only talks to the API)
+```
 
-## Quickstart
+## Quickstart (Windows, PowerShell)
 
 ```powershell
 uv sync
-uv run pre-commit install
-uv run pytest
+uv run python -m pytest
 ```
+
+Build everything (first run downloads data and weather: long; then cached):
+
+```powershell
+uv run python scripts/build_processed.py     # Phase 2: hourly data + weather
+uv run python scripts/train_models.py        # Phase 3: models/ + metrics.json
+uv run python scripts/run_monitoring.py      # Phase 4: alerts, soiling, cleaning
+```
+
+Run the API and the dashboard (two terminals):
+
+```powershell
+uv run python -m uvicorn solarops.api.main:app --port 8000
+uv run python -m streamlit run src/solarops/dashboard/app.py
+```
+
+API docs at http://localhost:8000/docs, dashboard at http://localhost:8501. The dashboard
+finds the API with `SOLAROPS_API_URL` (default `http://localhost:8000`).
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /health` | status, loaded models, monitoring files |
+| `GET /sites` | registered sites |
+| `GET /expected?site_id&start&end` | expected vs actual, hourly and daily (measured sites) |
+| `GET /alerts?site_id&kind&since` | alerts of the last monitoring run |
+| `GET /cleaning?site_id` or `?lat&lon` | today's cleaning advice from live weather |
+| `GET /forecast?site_id` or `?lat&lon&kwp` | next 48 h of power, anywhere |
+| `POST /estimate` | yield, bill saving and payback for a quote |
 
 ## Project layout
 
-See [CLAUDE.md](CLAUDE.md#repository-layout).
+See [CLAUDE.md](CLAUDE.md#repository-layout). What each phase built and why:
+`docs/learning/phase-*.md`.
 
 ## Results
 
-_TODO: model metrics and skill scores vs. baselines._
+- **Performance model** (expected power): RMSE 2.6-5.7 % of capacity with site sensors,
+  vs 7.8-13.6 % for physics alone (yearly cross-validation; 1403, mostly missing data, ~21 %).
+- **Forecast** (2107, 2025 test, all horizons): RMSE 10.0 % vs 10.9 % physics,
+  15.3 % persistence; the no-lag version served by the API: 10.3 %.
+- **Fault detection** on injected faults: recall 0.85, median delay 1 day, right cause
+  73 %, 3.6 false alarms per site-year (with site sensors).
+- **Cleaning**: at 150 TND a visit, cleaning a 10 kWp home barely pays; at 20-60 TND it
+  saves 50-650 TND a year, most in the dry south.
 
 ## License
 
