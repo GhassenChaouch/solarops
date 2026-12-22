@@ -4,6 +4,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 from api_fixtures import MEASURED, measured_frame
+from solarops.api.service import zero_at_night
 from solarops.api.store import Store
 from solarops.models import lgbm
 from solarops.models.baseline import physics_baseline
@@ -31,6 +32,7 @@ def test_expected_uses_the_training_feature_pipeline(client: TestClient, api_sto
     booster, info = api_store.model("pvdaq_1423_performance_weather")
     features = performance_features(df, MEASURED, "weather")
     direct = lgbm.predict(booster, features, physics_baseline(features, info["physics_scale"]))
+    direct = zero_at_night(direct.fillna(0), features)  # the only step added at serving
     served = np.array([h["expected_kw"] for h in body["hourly"]])
     assert np.allclose(served, (direct.fillna(0) * MEASURED.capacity_kwp).round(3))
 

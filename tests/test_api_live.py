@@ -33,6 +33,8 @@ def test_forecast_for_a_registered_site(client: TestClient, live) -> None:
     assert len(hours) == 48
     assert [h["horizon_h"] for h in hours[:3]] == [1, 2, 3]
     assert all(h["kw"] >= 0 for h in hours)
+    night = [h for h in hours if pd.Timestamp(h["time"]).hour in (22, 23, 0, 1, 2)]  # Tunis
+    assert night and all(h["kw"] == 0 for h in night)
     assert max(h["kw"] for h in hours) > 3  # a sunny June day on 10 kWp
     assert sum(d["kwh"] for d in body["daily"]) == pytest.approx(
         sum(h["kw"] for h in hours), abs=0.1

@@ -26,6 +26,12 @@ from solarops.monitoring.signals import daily_signal, load_monitoring_config, lo
 MAX_EXPECTED_DAYS = 31
 
 
+def zero_at_night(per_kwp: pd.Series, features: pd.DataFrame) -> pd.Series:
+    """No power without sunlight: the model's correction can leave small non-zero values
+    at night (physics is 0 there), so force 0 when the clear-sky GHI is 0."""
+    return per_kwp.where(features["clearsky_ghi_wm2"] > 0, 0.0)
+
+
 def performance_model_name(site: Site, feature_set: FeatureSet) -> str:
     return f"{site.id}_performance_{feature_set}"
 
@@ -77,7 +83,7 @@ def expected_power(
 
     features = performance_features(df, site, feature_set)
     base = physics_baseline(features, info["physics_scale"])
-    expected = lgbm.predict(booster, features, base).fillna(0.0)
+    expected = zero_at_night(lgbm.predict(booster, features, base).fillna(0.0), features)
     actual = df["ac_power_w"] / (site.capacity_kwp * 1000)
     min_expected = load_monitoring_config()["signals"]["min_expected_kw_per_kwp"]
     usable = actual.notna() & (expected >= min_expected)
@@ -212,6 +218,7 @@ def forecast(store: Store, site: Site, issued: pd.Timestamp | None = None) -> di
     else:
         base = physics_baseline(features, scale)
         per_kwp = base.clip(lower=0)
+    per_kwp = zero_at_night(per_kwp, features)
 
     kw = per_kwp * site.capacity_kwp
     hourly = pd.DataFrame(
@@ -226,7 +233,9 @@ def forecast(store: Store, site: Site, issued: pd.Timestamp | None = None) -> di
             "precip_mm": weather["precip_mm"].round(1),
         }
     )
-    daily = kw.groupby(local_dates(kw.index, site)).sum().round(2)
+    days = local_dates(kw.index, site)
+    daylight = (features["clearsky_ghi_wm2"] > 0).groupby(days).any()
+    daily = kw.groupby(days).sum().round(2)[daylight]  # skip the rest of tonight
     return {
         "site_id": site.id,
         "issued_at": issued.to_pydatetime(),
