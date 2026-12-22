@@ -65,6 +65,8 @@ capacity). It removes the weather, so days and sites can be compared.
 - **Timestamps:** `measured_on` follows DST for the NV and FL systems, but the NREL Golden
   systems use MST all year. On some old days `utc_measured_on` is completely empty. So:
   use UTC, and rebuild it from local time when needed.
+  **Correction (Phase 2):** for 1423 and 1403 the UTC column itself is wrong in summer
+  (1 h early): their loggers keep standard time all year. See `docs/learning/phase-2.md`.
 - **Intervals:** 1 min, 5 min, 15 min, even 12 s, and they change over time within a system.
 - **Median PR (weekly sample):** 1423: 0.85, 1418: 0.83, 1403: 0.70, system 4: 0.77.
 - **Typical yield (median kWh/day per kWp):** 1423: 5.9, 1418: 4.3, system 4: 4.3,

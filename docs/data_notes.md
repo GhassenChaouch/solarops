@@ -28,7 +28,8 @@ Scripts that produced these findings are in `scripts/`; numbers come from
 | Duplicate timestamps | Agassi Academy systems (34, 1276, 1277): 192 zero-length steps in one week | average duplicates; these systems were not chosen |
 | Sampling interval differs per system | 1 min (1423, 1403, 4), 15 min (1418), 5 min (1200), 12 s (1283) | resample everything to one common interval in Phase 2 |
 | Sampling interval changes over time within a system | 1418: 15 min until 2018, then 5 min; system 4: 15 min in 2007-2009, then 1 min | never assume one interval per system; compute energy with the actual time step (or after resampling) |
-| `measured_on` timezone is inconsistent | NV / FL systems follow DST (UTC-7 summer, UTC-8 winter in NV); NREL Golden systems use MST (UTC-7) all year | always use `utc_measured_on` |
+| `measured_on` timezone is inconsistent | 1418 follows DST; NREL Golden systems (4, 50) use MST (UTC-7) all year | per-site `local_time_dst` in `sites.yaml` |
+| **`utc_measured_on` is wrong for some systems** (found in Phase 2; Phase 1 said "always use it", which was wrong) | 1423 and 1403: the irradiance-weighted centre of clear days was 55-65 min before solar noon every summer and on time every winter. Their loggers keep standard time all year, but PVDAQ's UTC conversion applied DST | `utc_from_local: true` in `sites.yaml`: UTC rebuilt from local standard time. Check: measured POA vs Open-Meteo tilted irradiance now correlates best at lag 0 for every site |
 | `utc_measured_on` is sometimes completely empty | system 4, days in 2016-2018: every row is `NaT` | rebuild UTC from `measured_on` and the system's local clock (`local_time_dst` in `sites.yaml`): IANA zone if DST, fixed `Etc/GMT+7` otherwise |
 | Negative power at night | 1403 inverters: about -95 W each; system 34: -200 to -900 W; system 50: -3 W | clip AC power to >= 0, or set night values to 0 |
 | Positive power at night (offset) | 1420: +100 W every night | subtract the night baseline or set night to 0 |
@@ -83,3 +84,14 @@ failed ... stratégie de contrôle d'application`):
   happens when the parquet path does not exist. Reading existing files works.
 
 If this error appears, retry once, then check which module is blocked.
+
+## Found in Phase 2
+
+| Quirk | Example | Handling |
+|---|---|---|
+| Downloads break mid-stream | S3 `IncompleteRead` on long runs; Open-Meteo `ChunkedEncodingError` and read timeouts | retries with backoff around the read itself (the HTTP-level retries do not cover a body that breaks while being read) |
+| pandas 3 uses microsecond timestamps | `datetime64[us, UTC]` instead of `[ns]` | schemas check "tz-aware UTC", not a resolution |
+| Months without any data leave holes in the time index | system 4 in 2010 | put the 15-min table on a complete grid before cleaning |
+| Data Prize 2107: units and clock | AC in kW, ambient in °F; local time follows DST (checked against solar noon: within 10 min in all seasons, 2018-2025); 2025 files use UTC | converted in `ingestion/dataprize.py` |
+| 2107 has one 1.78 MW spike in 2018 (2 x its 893 kWp) | otherwise its AC tops out at 707 kW (inverter limit) | removed as an outlier; clipping at 707 kW flagged |
+| Open-Meteo coverage | IFS historical forecasts complete from 2017-01; ECMWF previous runs from about 2024-03-06; CAMS air quality from 2022-08 | `weather_for()` only requests each source inside its period; other hours are NaN |
