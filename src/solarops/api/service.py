@@ -11,6 +11,7 @@ from typing import Any
 
 import pandas as pd
 
+from solarops import quote
 from solarops.api.store import Store
 from solarops.config import Site, load_model_config
 from solarops.features.build import build_features
@@ -288,3 +289,20 @@ def cleaning_advice(
         "tariff_tnd_per_kwh": s.tariff_tnd_per_kwh,
         "backtest": backtest,
     }
+
+
+# --- sales quote ----------------------------------------------------------------------
+
+
+def estimate(
+    site: Site,
+    consumption_kwh: list[float],
+    price_tnd: float | None = None,
+    subsidy_tnd: float | None = None,
+) -> dict[str, Any]:
+    """Yield and savings quote (solarops.quote) for a site or any location."""
+    try:
+        result = quote.quote(site, consumption_kwh, price_tnd, subsidy_tnd)
+    except (openmeteo.requests.RequestException, RuntimeError) as err:
+        raise openmeteo.WeatherUnavailable(f"Open-Meteo archive unavailable: {err}") from err
+    return {"site_id": site.id, **result}

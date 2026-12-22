@@ -1,0 +1,36 @@
+# Sales quote (/estimate): yield, STEG bill savings and payback for a home system.
+# Prices researched on 2026-12-22 from public, mostly commercial sources: ESTIMATES, to be
+# replaced by the installer's own price list. All amounts in TND, excluding taxes.
+
+yield:
+  years: 5                  # complete years of ERA5 weather (Open-Meteo archive) simulated
+  degradation_pct_per_year: 0.5
+  lifetime_years: 25
+
+steg:
+  # Residential low-voltage energy price per band of MONTHLY consumption (millimes/kWh),
+  # in force since 1 May 2022: https://www.steg.com.tn/fr/page/les-tarifs-d%C3%A9lectricit%C3%A9
+  # [upper limit of the band in kWh/month (null = no limit), price in millimes]
+  bands:
+    - [50, 62]
+    - [100, 96]
+    - [200, 176]
+    - [300, 218]
+    - [500, 341]
+    - [null, 414]
+  # whole: the band reached sets the price of ALL the month's kWh (most recent sources:
+  #   blog.sunrise.tn, tunisie-electricite.com); progressive: each band's kWh at its price.
+  #   Official STEG documents found don't say; 'whole' is the more common description.
+  billing: whole
+  # Self-consumption with net metering: surplus kWh are credited to the next months
+  # (credit lost at the end of the year here, to stay conservative).
+  credit_carry_over: true
+
+system:
+  # Turnkey residential price per kWp: 2,500-3,500 DT (tukhnanutha.com), 2,800-3,800 DT
+  # (tunibusiness.com.tn); 3 kWp kits 8,000-10,500 DT (panneau-solaire.tn). Middle value:
+  price_tnd_per_kwp: 3000
+  # PROSOL ELEC subsidy (ANME): sources disagree (30 % of the cost; or fixed amounts by
+  # size; or ~3,000 DT). Conservative default: 30 % capped at 3,000 TND.
+  subsidy_share: 0.30
+  subsidy_cap_tnd: 3000

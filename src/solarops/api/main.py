@@ -9,6 +9,7 @@ functions that other code (pipelines, notebooks) can call too.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from functools import lru_cache
 from importlib.metadata import version
@@ -56,6 +57,23 @@ def run[T](work: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         raise HTTPException(422, str(err)) from err
 
 
+def resolve_site(
+    site_id: str | None,
+    lat: float | None,
+    lon: float | None,
+    kwp: float,
+    tilt: float,
+    azimuth: float | None,
+) -> Site:
+    if site_id:
+        return site_or_404(site_id)
+    if lat is None or lon is None:
+        raise HTTPException(422, "give site_id, or lat and lon")
+    if azimuth is None:
+        azimuth = 180.0 if lat >= 0 else 0.0
+    return service.custom_site(lat, lon, kwp, tilt, azimuth)
+
+
 def located_site(
     site_id: Annotated[str | None, Query(description="a registered site, or give lat/lon")] = None,
     lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
@@ -67,13 +85,7 @@ def located_site(
     ] = None,
 ) -> Site:
     """Dependency: a registered site, or a system at any latitude/longitude."""
-    if site_id:
-        return site_or_404(site_id)
-    if lat is None or lon is None:
-        raise HTTPException(422, "give site_id, or lat and lon")
-    if azimuth is None:
-        azimuth = 180.0 if lat >= 0 else 0.0
-    return service.custom_site(lat, lon, kwp, tilt, azimuth)
+    return resolve_site(site_id, lat, lon, kwp, tilt, azimuth)
 
 
 SiteDep = Annotated[Site, Depends(located_site)]
@@ -166,3 +178,33 @@ def cleaning_advice(
 ) -> dict[str, Any]:
     """Clean now, wait for the forecast rain, or not yet, with the numbers behind it."""
     return run(service.cleaning_advice, store, site, last_cleaned)
+
+
+@app.post("/estimate", response_model=schemas.Estimate, tags=["sales"])
+def estimate(request: schemas.EstimateRequest) -> dict[str, Any]:
+    """Quote for a new system: yearly yield, STEG bill before/after, payback.
+
+    For a registered site its own size and orientation are replaced by the request's.
+    """
+    site = resolve_site(
+        request.site_id,
+        request.latitude,
+        request.longitude,
+        request.capacity_kwp,
+        request.tilt_deg,
+        request.azimuth_deg,
+    )
+    if request.site_id:  # quote a new system at that place, with the requested size
+        site = replace(
+            site,
+            capacity_kwp=request.capacity_kwp,
+            tilt_deg=request.tilt_deg,
+            azimuth_deg=request.azimuth_deg if request.azimuth_deg is not None else 180.0,
+        )
+    return run(
+        service.estimate,
+        site,
+        request.monthly_consumption_kwh,
+        request.price_tnd,
+        request.subsidy_tnd,
+    )

@@ -134,3 +134,42 @@ class CleaningAdvice(BaseModel):
     backtest: list[dict[str, float | str]] | None = Field(
         None, description="strategies compared on 2017-2025 weather (Tunisian sites)"
     )
+
+
+class EstimateRequest(BaseModel):
+    site_id: str | None = Field(None, description="a registered site, or give lat/lon")
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+    capacity_kwp: float = Field(3.0, gt=0, le=1000)
+    tilt_deg: float = Field(30.0, ge=0, le=90)
+    azimuth_deg: float | None = Field(None, ge=0, lt=360, description="180 = south")
+    monthly_consumption_kwh: list[float] = Field(
+        ..., min_length=1, max_length=12, description="1 value (every month) or 12 (Jan..Dec)"
+    )
+    price_tnd: float | None = Field(None, gt=0, description="default: configured price per kWp")
+    subsidy_tnd: float | None = Field(None, ge=0, description="default: PROSOL ELEC estimate")
+
+
+class Estimate(BaseModel):
+    site_id: str
+    capacity_kwp: float
+    weather_years: list[int]
+    yearly_kwh: float
+    yearly_kwh_p90: float | None = Field(description="a year this bad or worse 1 time in 10")
+    specific_yield_kwh_per_kwp: float
+    suggested_kwp: float = Field(description="size whose yearly output matches the consumption")
+    monthly_kwh: list[float]
+    consumption_kwh: list[float]
+    solar_share_of_consumption: float | None
+    bill_before_tnd: float
+    bill_after_tnd: float
+    billed_kwh_after: list[float]
+    credit_lost_kwh: float
+    saving_tnd_per_year: float
+    price_tnd: float
+    subsidy_tnd: float
+    net_price_tnd: float
+    payback_years: float | None
+    lifetime_years: int
+    lifetime_saving_tnd: float
+    assumptions: dict[str, object]
