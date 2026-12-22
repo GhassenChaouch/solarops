@@ -4,6 +4,8 @@ Times are ISO 8601 in UTC. Power is in kW (for the whole system) and also per kW
 where comparing sites matters.
 """
 
+from datetime import date as date_
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -31,3 +33,48 @@ class SiteOut(BaseModel):
     has_performance_model: bool
     data_start: str | None = None
     data_end: str | None = None
+
+
+FeatureSetName = Literal["weather", "weather_sensors"]
+AlertKind = Literal[
+    "dead_inverter", "partial_loss", "soiling", "shading", "snow", "over_performance"
+]
+
+
+class ExpectedHour(BaseModel):
+    time: datetime = Field(description="end of the hour, UTC")
+    actual_kw: float | None
+    expected_kw: float
+    physics_kw: float = Field(description="calibrated pvlib model alone, for comparison")
+    ratio: float | None = Field(description="actual / expected, only when the sun is high enough")
+    is_valid: bool = Field(description="passed the Phase 2 quality checks")
+
+
+class ExpectedDay(BaseModel):
+    date: date_ = Field(description="local date of the site")
+    actual_kwh: float
+    expected_kwh: float
+    ratio: float
+    hours_used: int
+
+
+class Expected(BaseModel):
+    site_id: str
+    feature_set: FeatureSetName
+    in_sample: bool = Field(
+        description="the range overlaps the model's training period: the expectation is "
+        "optimistic there (the alerts use out-of-fold predictions instead)"
+    )
+    hourly: list[ExpectedHour]
+    daily: list[ExpectedDay]
+
+
+class Alert(BaseModel):
+    site_id: str
+    kind: AlertKind
+    start: date_
+    detected: date_
+    end: date_ | None = Field(description="first day back to normal (exclusive)")
+    open: bool
+    mean_ratio: float = Field(description="actual / expected during the alert")
+    lost_kwh_per_kwp: float = Field(description="negative for over-performance")

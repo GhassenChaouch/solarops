@@ -8,13 +8,15 @@ The routes only check inputs and shape outputs; the work is in api/service.py, p
 functions that other code (pipelines, notebooks) can call too.
 """
 
+from collections.abc import Callable
+from datetime import date
 from functools import lru_cache
 from importlib.metadata import version
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 
-from solarops.api import schemas
+from solarops.api import schemas, service
 from solarops.api.store import Store
 from solarops.config import Site, load_sites
 
@@ -39,6 +41,16 @@ def site_or_404(site_id: str) -> Site:
     if site_id not in sites:
         raise HTTPException(404, f"unknown site '{site_id}'; see /sites")
     return sites[site_id]
+
+
+def run[T](work: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+    """Call a service function and map its exceptions to HTTP errors."""
+    try:
+        return work(*args, **kwargs)
+    except LookupError as err:
+        raise HTTPException(404, str(err)) from err
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
 
 
 app = FastAPI(
@@ -84,3 +96,31 @@ def sites(store: StoreDep) -> list[schemas.SiteOut]:
         )
         for s in load_sites().values()
     ]
+
+
+@app.get("/expected", response_model=schemas.Expected, tags=["monitoring"])
+def expected(
+    store: StoreDep,
+    site_id: str,
+    start: date,
+    end: date,
+    feature_set: Annotated[
+        schemas.FeatureSetName | None,
+        Query(description="default: with site sensors when that model exists"),
+    ] = None,
+) -> dict[str, Any]:
+    """Expected vs actual power of a measured site (UTC dates, end included, max 31 days)."""
+    return run(service.expected_power, store, site_or_404(site_id), start, end, feature_set)
+
+
+@app.get("/alerts", response_model=list[schemas.Alert], tags=["monitoring"])
+def alerts(
+    store: StoreDep,
+    site_id: str | None = None,
+    kind: schemas.AlertKind | None = None,
+    since: Annotated[date | None, Query(description="detected on or after this date")] = None,
+) -> list[dict[str, Any]]:
+    """Alerts from the latest monitoring run, newest first."""
+    if site_id:
+        site_or_404(site_id)
+    return run(service.alerts, store, site_id, kind, since)
