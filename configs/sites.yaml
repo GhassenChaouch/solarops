@@ -146,3 +146,32 @@ pvdaq_systems:
       poa_irradiance: 313
       module_temp: [321, 322, 323]
       ambient_temp: 320
+
+# 2023 Solar Data Prize sites (different file layout: wide CSVs per sensor group).
+# 2107 is used mainly for the forecast model: its data reaches the end of 2025, which
+# overlaps Open-Meteo's Previous Runs API (true forecast lead times, from 2024).
+dataprize_systems:
+  - id: dataprize_2107
+    system_id: 2107
+    name: Farm Solar Array (Arbuckle, CA)
+    latitude: 38.996306
+    longitude: -122.134111
+    elevation_m: 10
+    climate: Csa         # hot-summer Mediterranean, like northern Tunisia
+    timezone: America/Los_Angeles
+    local_time_dst: true # metadata timezone_code "PST8PDT"
+    capacity_kwp: 893.0
+    tilt_deg: 25
+    azimuth_deg: 180
+    data_start: 2017-11
+    data_end: 2025-12
+    interval_min: 15
+    files:               # under pvdaq/2023-solar-data-prize/2107_OEDI/data/
+      ac_power: [2107_meter_15m_data.csv, 2107_meter_15m_data_2024.csv, 2107_meter_15m_data_2025.csv]
+      poa: [2107_irradiance_data.csv, 2107_irradiance_data_2024.csv, 2107_irradiance_15m_data_2025.csv]
+      environment: [2107_environment_data.csv, 2107_environment_data_2024.csv, 2107_environment_15m_data_2025.csv]
+    columns:
+      ac_power: meter_revenue_grade_ac_output_meter_149578   # kW
+      poa_irradiance: poa_irradiance_o_149574                # W/m^2
+      ambient_temp: ambient_temperature_o_149575             # degrees F
+      wind_speed: wind_speed_o_149576                        # mph

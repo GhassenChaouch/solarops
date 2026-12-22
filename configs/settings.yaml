@@ -1,0 +1,52 @@
+# SolarOps settings. Paths are relative to the repo root; the data root can be
+# overridden with the SOLAROPS_DATA_DIR environment variable (see .env.example).
+
+paths:
+  data: data
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  cache: data/cache
+
+pvdaq:
+  bucket: oedi-data-lake
+  region: us-west-2
+  data_prefix: pvdaq/parquet/pvdata/
+  data_prize_prefix: pvdaq/2023-solar-data-prize/
+  download_workers: 16
+
+openmeteo:
+  archive_url: https://archive-api.open-meteo.com/v1/archive
+  historical_forecast_url: https://historical-forecast-api.open-meteo.com/v1/forecast
+  previous_runs_url: https://previous-runs-api.open-meteo.com/v1/forecast
+  air_quality_url: https://air-quality-api.open-meteo.com/v1/air-quality
+  # Free tier: 600 calls/min, 5000/hour, 10000/day. Stay far below.
+  min_seconds_between_calls: 0.5
+  max_retries: 5
+  chunk_days: 366               # long periods are fetched in yearly chunks
+  archive_model: era5_seamless  # ERA5 reanalysis, 1940 onwards
+  forecast_model: ecmwf_ifs     # historical forecasts: IFS HRES 9 km, 2017 onwards
+  previous_runs_model: gfs_seamless
+  previous_runs_days: [1, 2]    # lead days kept (day1 = issued 24 h before valid time)
+  air_quality_start: "2022-08-01"  # CAMS global data in Open-Meteo starts here
+
+resample:
+  interim_freq: 15min
+  processed_freq: 1h
+  # A bin is kept only if at least this share of its expected samples is present.
+  min_coverage: 0.5
+
+cleaning:
+  night_sun_elevation_deg: 0      # sun below this: night
+  poa_range_wm2: [-10, 1500]
+  module_temp_range_c: [-40, 90]
+  ambient_temp_range_c: [-40, 55]
+  max_ac_over_capacity: 1.2       # AC above 1.2 x kWp DC is impossible
+  stuck_min_steps: 8              # same non-zero value for 8 steps (2 h at 15 min) = stuck
+  clipping_share_of_max: 0.98     # AC within 2% of the site's max during high POA = clipped
+  clipping_min_poa_wm2: 600
+  ratio_outlier_min_poa_wm2: 200  # AC/POA ratio check only when there is real sunlight
+  ratio_outlier_low: 0.3          # (AC/kWp) / (POA/1000) below this: fault or outage
+  ratio_outlier_high: 1.3
+  outage_min_poa_insolation_kwh_m2: 1.0  # daily POA above this with ~0 AC: outage day
+  max_gap_fill: 1h                # gaps up to this length are interpolated
