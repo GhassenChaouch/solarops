@@ -111,13 +111,17 @@ def download_days(system_id: int, days: Iterable[date]) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
-def to_utc(long: pd.DataFrame, local_clock: str) -> pd.Series:
+def to_utc(long: pd.DataFrame, local_clock: str, from_local: bool = False) -> pd.Series:
     """UTC timestamps: `utc_measured_on`, rebuilt from `measured_on` where it is empty.
 
     `local_clock` is the zone the local times are written in (Site.local_clock). Local
     times that are ambiguous or do not exist (DST changes) become NaT and are dropped.
+    With `from_local=True` the source UTC column is ignored entirely (it is wrong for
+    some systems, see `utc_from_local` in sites.yaml).
     """
     utc = pd.to_datetime(long["utc_measured_on"]).dt.tz_localize("UTC")
+    if from_local:
+        utc = pd.Series(pd.NaT, index=long.index, dtype="datetime64[ns, UTC]")
     missing = utc.isna()
     if missing.any():
         local = pd.to_datetime(long.loc[missing, "measured_on"])
@@ -127,9 +131,9 @@ def to_utc(long: pd.DataFrame, local_clock: str) -> pd.Series:
     return utc
 
 
-def pivot_wide(long: pd.DataFrame, local_clock: str) -> pd.DataFrame:
+def pivot_wide(long: pd.DataFrame, local_clock: str, from_local: bool = False) -> pd.DataFrame:
     """Long -> wide: one column per metric id, UTC index. Duplicates are averaged."""
-    frame = long.assign(utc=to_utc(long, local_clock))
+    frame = long.assign(utc=to_utc(long, local_clock, from_local))
     frame = frame[frame["utc"].notna()]
     wide = frame.pivot_table(index="utc", columns="metric_id", values="value", aggfunc="mean")
     wide.columns = [int(c) for c in wide.columns]
@@ -222,7 +226,7 @@ def load_month(site: Site, month: str, freq: str, min_coverage: float) -> pd.Dat
     if long.empty:
         return pd.DataFrame(columns=STANDARD_COLUMNS)
     long = long[long["metric_id"].isin(needed_metric_ids(site))]
-    wide = pivot_wide(long, site.local_clock)
+    wide = pivot_wide(long, site.local_clock, site.utc_from_local)
     return resample_mean(standardize(wide, site), freq, min_coverage)
 
 

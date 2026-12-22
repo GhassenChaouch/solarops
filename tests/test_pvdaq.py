@@ -100,3 +100,10 @@ def test_month_days() -> None:
     days = month_days("2020-02")
     assert days[0] == date(2020, 2, 1)
     assert len(days) == 29
+
+
+def test_to_utc_can_ignore_a_wrong_source_utc() -> None:
+    # Logger on PST all year, but the source UTC column applied DST (1 h early in July).
+    df = long_frame(["2019-07-01 12:00"], ["2019-07-01 19:00"], [1], [1.0])
+    assert to_utc(df, "Etc/GMT+8").iloc[0].hour == 19  # source UTC kept by default
+    assert to_utc(df, "Etc/GMT+8", from_local=True).iloc[0].hour == 20

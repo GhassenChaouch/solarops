@@ -21,7 +21,7 @@ def test_pvdaq_site_fields() -> None:
 
 
 def test_local_clock_follows_dst_flag() -> None:
-    assert get_site("pvdaq_1423").local_clock == "America/Los_Angeles"
+    assert get_site("pvdaq_1418").local_clock == "America/Los_Angeles"
     # Golden, CO logs in MST all year: UTC-7 is 'Etc/GMT+7'.
     assert get_site("pvdaq_4").local_clock == "Etc/GMT+7"
 
@@ -36,3 +36,9 @@ def test_settings_and_data_paths(monkeypatch: pytest.MonkeyPatch, tmp_path) -> N
     assert data_path("processed").parts[-2:] == ("data", "processed")
     monkeypatch.setenv("SOLAROPS_DATA_DIR", str(tmp_path))
     assert data_path("processed") == tmp_path / "processed"
+
+
+def test_utc_from_local_flag() -> None:
+    assert get_site("pvdaq_1423").utc_from_local
+    assert get_site("pvdaq_1423").local_clock == "Etc/GMT+8"
+    assert not get_site("pvdaq_1418").utc_from_local

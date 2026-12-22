@@ -58,8 +58,12 @@ simulated_sites:
 # - metric ids: PVDAQ `metric_id` values. When `ac_power` lists several ids, the system
 #   total is their sum.
 # - data_start / data_end: first and last month with files in S3.
-# - Always use `utc_measured_on`. `measured_on` (local time) follows DST for some systems
-#   and not for others (see local_time_dst).
+# - Timestamps: `local_time_dst` says whether the logger's local clock follows DST.
+#   `utc_from_local: true` means PVDAQ's `utc_measured_on` is wrong for this system and
+#   UTC is rebuilt from `measured_on`. Found in Phase 2 by comparing the
+#   irradiance-weighted centre of clear days with solar noon: 1423 and 1403 were 55-65
+#   min early every summer and correct every winter, i.e. the logger keeps standard time
+#   all year but PVDAQ's UTC conversion applies DST.
 pvdaq_systems:
   - id: pvdaq_1423
     system_id: 1423
@@ -69,7 +73,8 @@ pvdaq_systems:
     elevation_m: 697
     climate: BWh         # hot desert, like southern Tunisia
     timezone: America/Los_Angeles
-    local_time_dst: true # measured_on is UTC-7 in summer, UTC-8 in winter
+    local_time_dst: false # logger keeps PST (UTC-8) all year
+    utc_from_local: true  # PVDAQ's utc_measured_on is 1 h early in summer
     capacity_kwp: 6.0
     tilt_deg: 35
     azimuth_deg: 180
@@ -91,7 +96,7 @@ pvdaq_systems:
     elevation_m: 779
     climate: BWh
     timezone: America/Los_Angeles
-    local_time_dst: true
+    local_time_dst: true  # checked: clear-day timing matches solar noon in all seasons
     capacity_kwp: 42.0
     tilt_deg: 10
     azimuth_deg: 138
@@ -112,7 +117,8 @@ pvdaq_systems:
     elevation_m: 12
     climate: Cfa         # humid subtropical: frequent rain, a low-soiling control site
     timezone: America/New_York
-    local_time_dst: true # UTC-4 in summer, UTC-5 in winter
+    local_time_dst: false # logger keeps EST (UTC-5) all year
+    utc_from_local: true  # PVDAQ's utc_measured_on is 1 h early in summer
     capacity_kwp: 6.0
     tilt_deg: 35
     azimuth_deg: 180

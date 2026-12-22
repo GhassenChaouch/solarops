@@ -36,6 +36,7 @@ class Site:
     elevation_m: float = 0.0
     system_id: int | None = None
     local_time_dst: bool = True
+    utc_from_local: bool = False  # ignore the source's UTC column, rebuild from local time
     data_start: str | None = None  # "YYYY-MM"
     data_end: str | None = None
     interval_min: int | None = None
@@ -77,6 +78,7 @@ def _site_from_dict(raw: dict[str, Any], kind: SiteKind) -> Site:
         elevation_m=float(raw.get("elevation_m", 0.0)),
         system_id=raw.get("system_id"),
         local_time_dst=bool(raw.get("local_time_dst", True)),
+        utc_from_local=bool(raw.get("utc_from_local", False)),
         data_start=as_month(raw.get("data_start")),
         data_end=as_month(raw.get("data_end")),
         interval_min=raw.get("interval_min"),
