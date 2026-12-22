@@ -14,6 +14,7 @@ It works month by month, so years of 1-minute data never sit in memory at once.
 
 import io
 import json
+import time
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -23,6 +24,7 @@ import boto3
 import pandas as pd
 from botocore import UNSIGNED
 from botocore.config import Config
+from botocore.exceptions import ResponseStreamingError
 
 from solarops.config import Site, data_path, load_settings
 
@@ -94,13 +96,27 @@ def download_day(system_id: int, day: date) -> pd.DataFrame | None:
     if not keys:
         none_marker.touch()
         return None
-    parts = [
-        pd.read_parquet(io.BytesIO(_s3().get_object(Bucket=_bucket(), Key=k)["Body"].read()))
-        for k in keys
-    ]
+    parts = [pd.read_parquet(io.BytesIO(_read_object(k))) for k in keys]
     df = pd.concat(parts, ignore_index=True)
     df.to_parquet(path)
     return df
+
+
+def _read_object(key: str, attempts: int = 5) -> bytes:
+    """Read one S3 object, retrying when the connection drops mid-download.
+
+    botocore retries failed requests, but not a stream that breaks while being read
+    (IncompleteRead), which happens on long downloads.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            return _s3().get_object(Bucket=_bucket(), Key=key)["Body"].read()
+        except (ResponseStreamingError, ConnectionError) as error:
+            if attempt == attempts:
+                raise
+            print(f"  retry {attempt} for {key}: {error}")
+            time.sleep(2**attempt)
+    raise AssertionError("unreachable")
 
 
 def download_days(system_id: int, days: Iterable[date]) -> pd.DataFrame:
