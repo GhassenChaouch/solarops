@@ -25,8 +25,8 @@ openmeteo:
   max_retries: 5
   chunk_days: 366               # long periods are fetched in yearly chunks
   archive_model: era5_seamless  # ERA5 reanalysis, 1940 onwards
-  forecast_model: ecmwf_ifs     # historical forecasts: IFS HRES 9 km, 2017 onwards
-  previous_runs_model: gfs_seamless
+  forecast_model: ecmwf_ifs     # historical forecasts: IFS HRES 9 km, complete from 2017-01
+  previous_runs_model: ecmwf_ifs025  # same family as forecast_model; data from ~2024-03-06
   previous_runs_days: [1, 2]    # lead days kept (day1 = issued 24 h before valid time)
   air_quality_start: "2022-08-01"  # CAMS global data in Open-Meteo starts here
 
