@@ -14,7 +14,7 @@ from typing import Any
 import pandas as pd
 import yaml
 
-from solarops.config import CONFIG_DIR, Site, models_dir
+from solarops.config import CONFIG_DIR, Site, data_path, models_dir
 
 
 @lru_cache
@@ -83,3 +83,14 @@ def hourly_ratio_table(pred: pd.DataFrame, site: Site) -> pd.DataFrame:
         }
     )
     return table.pivot_table(index="date", columns="hour", values="ratio", aggfunc="mean")
+
+
+def daily_weather(site: Site) -> pd.DataFrame:
+    """Observed daily rain and snowfall per local day (from data/processed/<site>.parquet):
+    precip_mm, snowfall_cm."""
+    df = pd.read_parquet(
+        data_path("processed") / f"{site.id}.parquet", columns=["precip_mm", "snowfall_cm"]
+    )
+    daily = df.groupby(local_dates(df.index, site)).sum(min_count=1)
+    daily.index = pd.DatetimeIndex(daily.index, name="date")
+    return daily
