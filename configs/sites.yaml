@@ -50,25 +50,99 @@ simulated_sites:
     tilt_deg: 30
     azimuth_deg: 180
 
-# Real systems from NREL PVDAQ. Fill these in during Day 1 exploration
-# from the PVDAQ system metadata (s3://oedi-data-lake/pvdaq/).
+# Real systems from NREL PVDAQ, chosen in Phase 1 (see docs/learning/phase-1.md).
+# All fixed mounts, one orientation each. Values come from the PVDAQ metadata and were
+# checked on sample data (scripts/download_sample_week.py).
+#
+# - capacity_kwp: PVDAQ `system.power`. It is kW DC: peak AC power is 85-96% of it.
+# - metric ids: PVDAQ `metric_id` values. When `ac_power` lists several ids, the system
+#   total is their sum.
+# - data_start / data_end: first and last month with files in S3.
+# - Always use `utc_measured_on`. `measured_on` (local time) follows DST for some systems
+#   and not for others (see local_time_dst).
 pvdaq_systems:
-  - id: pvdaq_TODO_1
-    system_id: null      # PVDAQ system id
-    name: TODO
-    latitude: null
-    longitude: null
-    timezone: null       # e.g. America/Denver
-    capacity_kwp: null
-    tilt_deg: null
-    azimuth_deg: null
+  - id: pvdaq_1423
+    system_id: 1423
+    name: RTC NV Baseline (Las Vegas, NV)
+    latitude: 36.0275
+    longitude: -114.9215
+    elevation_m: 697
+    climate: BWh         # hot desert, like southern Tunisia
+    timezone: America/Los_Angeles
+    local_time_dst: true # measured_on is UTC-7 in summer, UTC-8 in winter
+    capacity_kwp: 6.0
+    tilt_deg: 35
+    azimuth_deg: 180
+    data_start: 2015-11
+    data_end: 2023-02
+    interval_min: 1
+    metrics:
+      ac_power: [4854, 4860]   # inverter 1 + inverter 2 (total 5377 not in the 2019 sample)
+      poa_irradiance: 4861     # pyranometer
+      poa_refcells: [4862, 4863]
+      module_temp: [4865, 4866, 4867, 4868, 4869, 4870, 4871, 4872]
+      ambient_temp: 4864
 
-  - id: pvdaq_TODO_2
-    system_id: null
-    name: TODO
-    latitude: null
-    longitude: null
-    timezone: null
-    capacity_kwp: null
-    tilt_deg: null
-    azimuth_deg: null
+  - id: pvdaq_1418
+    system_id: 1418
+    name: Clark County Desert Breeze (Las Vegas, NV)
+    latitude: 36.1253
+    longitude: -115.2713
+    elevation_m: 779
+    climate: BWh
+    timezone: America/Los_Angeles
+    local_time_dst: true
+    capacity_kwp: 42.0
+    tilt_deg: 10
+    azimuth_deg: 138
+    data_start: 2015-06
+    data_end: 2020-05
+    interval_min: 15
+    metrics:
+      ac_power: [5048]         # system total (= 4786 + 4788 + 4790)
+      poa_irradiance: 4785
+      module_temp: [4793]      # sensor name says "_F" but units (and values) are degrees C
+      ambient_temp: 4792       # same: degrees C
+
+  - id: pvdaq_1403
+    system_id: 1403
+    name: RTC FSEC Baseline (Cocoa, FL)
+    latitude: 28.4050
+    longitude: -80.7709
+    elevation_m: 12
+    climate: Cfa         # humid subtropical: frequent rain, a low-soiling control site
+    timezone: America/New_York
+    local_time_dst: true # UTC-4 in summer, UTC-5 in winter
+    capacity_kwp: 6.0
+    tilt_deg: 35
+    azimuth_deg: 180
+    data_start: 2014-12
+    data_end: 2020-06
+    interval_min: 1
+    metrics:
+      ac_power: [5034]         # system total (= 4207 + 4213)
+      poa_irradiance: 4214
+      poa_refcells: [4215, 4216]
+      module_temp: [4218, 4219, 4220, 4221, 4222, 4223, 4224, 4225]
+      ambient_temp: 4217
+
+  - id: pvdaq_4
+    system_id: 4
+    name: NREL x-Si 1 (Golden, CO)
+    latitude: 39.7406
+    longitude: -105.1774
+    elevation_m: 1795
+    climate: BSk         # cold semi-arid, snow in winter
+    timezone: America/Denver
+    local_time_dst: false # measured_on is UTC-7 (MST) all year
+    capacity_kwp: 1.0
+    tilt_deg: 40
+    azimuth_deg: 180
+    data_start: 2007-08
+    data_end: 2023-02
+    interval_min: 1
+    metrics:
+      ac_power: [315]
+      poa_irradiance: 313
+      module_temp: [321, 322, 323]
+      ambient_temp: 320
