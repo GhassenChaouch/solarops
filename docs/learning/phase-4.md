@@ -13,8 +13,8 @@ A healthy system sits near 1, and each problem bends that ratio its own way.
 | `monitoring/scoring.py` | Injects 25 faults of each kind at each of 4 sites, then scores recall, precision, delay, cause accuracy and false alarms. |
 | `monitoring/soiling.py` | Soiling rate (% of output lost per dry day) from dry periods between washing rains, with a 90% interval. |
 | `monitoring/cleaning.py` | A day-by-day soiling simulation, a rain-aware cleaning rule, a backtest of strategies, and `recommend()` for today's advice. |
-| `monitoring/run.py` + `scripts/run_monitoring.py` | Writes everything to `data/processed/monitoring/`: alerts, scores, soiling, cleaning backtest and plan. These are the hooks for `/alerts` and `/cleaning` in Phase 5. |
-| `configs/monitoring.yaml` | All thresholds, plus costs and the soiling assumption. **Costs are placeholders.** |
+| `monitoring/run.py` + `scripts/run_monitoring.py` | Writes everything to `data/processed/monitoring/`: alerts, scores, soiling, cleaning backtest, a visit-price sweep and today's plan. These are the hooks for `/alerts` and `/cleaning` in Phase 5. |
+| `configs/monitoring.yaml` | All thresholds, plus prices (sourced, links in the comments) and the soiling assumption. |
 | `notebooks/03_monitoring.ipynb` | Results; figures saved in `docs/figures/phase4/`. |
 
 Run it with:
@@ -23,7 +23,7 @@ Run it with:
 uv run python scripts/run_monitoring.py
 ```
 
-It takes about 1 minute and needs Phase 3's `models/` folder.
+It takes a few minutes and needs Phase 3's `models/` folder.
 
 ## Key decisions and why
 
@@ -79,8 +79,29 @@ pyranometer under-reads just like the panels do, so with it the soiling cancels 
 the ratio. On cloudy days the weather-only expectation is too noisy, so those days are
 skipped.
 
-**The cleaning rule asks: does today's loss, removed for 30 days, pay for one visit?**
-If a washing rain (≥ 5 mm) is forecast within 7 days, it waits, because rain is free.
+**Clean when the soiling loss reaches L\* = √(2·C·r / (E·p)).** Here C is the visit
+cost, r the soiling rate per day, E the daily energy and p the value of a kWh. If a
+washing rain (≥ 5 mm) is forecast within 7 days, it waits instead, because rain is free.
+
+- **Why this formula.** Cleaning every T days costs C/T per day in visits, plus on
+  average E·p·r·T/2 per day in lost energy. The T that minimizes the sum is
+  √(2C / (E·p·r)), and the loss reaches r·T = L\* at that point. It's the classic
+  "economic order quantity" formula from inventory management.
+- **When L\* is above the cap.** Soiling stops growing at 25%. If L\* is above that, a
+  fully dirty panel costs less than any cleaning cycle, so the rule never cleans and
+  waits for rain.
+- **What went wrong first.** The first rule asked "does cleaning today, instead of
+  never cleaning again, pay for the visit?". That ignores the option of cleaning
+  *later*. With cheap visits it cleaned about 100 times a year in the desert and lost
+  money against never cleaning. A sweep over visit prices exposed this.
+
+**Prices come from public sources** (links in `configs/monitoring.yaml`):
+
+| Input | Value | Source |
+|---|---|---|
+| Value of a kWh | **0.341 TND** | STEG residential low-voltage tariff, unchanged since May 2022 (bands of 176, 218, 341 and 414 millimes/kWh). A household that self-consumes solar avoids its top band; 301–500 kWh/month is typical. |
+| Cleaning visit | **80 TND + 7 TND/kWp** (150 TND for 10 kWp) | Tunisian installers quote 200–600 DT per intervention, or about 200 DT for two cleanings a year on 5 kW. I took the low end, as for an installer cleaning its own customers. |
+| Soiling rate | **0.3 %/day** (0.45 in Tozeur) | No Tunisian study found. Dry-period rates in semi-arid North Africa and Mediterranean sites are about 0.35–0.5 %/day (IEA PVPS Task 13). |
 
 ## Results
 
@@ -132,28 +153,54 @@ If a washing rain (≥ 5 mm) is forecast within 7 days, it waits, because rain i
 as **0.11** and **0.29**. So the method works, and the real sites simply have little
 soiling. That matches Phase 1.
 
-**Cleaning backtest** (10 kWp, real 2017–2025 weather, assumed 0.2 %/day soiling,
-**placeholder prices**), total TND per year of cleaning plus lost energy:
+**Cleaning backtest** (a 10 kWp home, real 2017–2025 weather, 150 TND a visit), total
+TND per year of cleaning plus lost energy:
 
 | Site | Never clean | Every 30 days | Every 90 days | Rule | Rule + forecast |
 |---|---|---|---|---|---|
-| Bizerte | 221 | 860 | 387 | 224 | **218** |
-| Tunis | 249 | 888 | 420 | 253 | **240** |
-| Sfax | 418 | 935 | 508 | 372 | **359** |
-| Gabès | 596 | 962 | 559 | **466** | **466** |
-| Tozeur | 677 | 966 | 599 | **522** | **522** |
+| Bizerte | **423** | 1836 | 815 | 438 | 438 |
+| Tunis | **475** | 1895 | 883 | 508 | 493 |
+| Sfax | **739** | 1993 | 1065 | 811 | 778 |
+| Gabès | 973 | 2050 | 1169 | 1015 | **952** |
+| Tozeur | **1212** | 2178 | 1473 | 1212 | **1212** |
 
-- **The rule is cheapest everywhere.** Monthly cleaning costs 3–4× more than it saves.
-- **In the rainy north,** the rule cleans less than once a year and is barely better
-  than never cleaning.
-- **In the dry south (Tozeur, Gabès),** it pays: about 2 cleanings a year, saving
-  130–155 TND/year against never cleaning.
-- **The rain forecast only helps where it actually rains.**
+- **At the price of a professional visit, cleaning a home system barely pays.** The rule
+  stays within about 40 TND/year of never cleaning, and only Gabès gains (+21
+  TND/year).
+- **Tozeur loses the most to dust, yet the rule never cleans there.** The panels re-soil
+  so fast (0.45 %/day) that L\* lands above the 25% cap.
+- **Fixed schedules lose 200–1,400 TND a year.**
+- **The forecast always helps a little.** It skips visits that a rain a few days later
+  would have made pointless.
+
+**Visit-price sweep** (`cleaning_cost_sweep.csv`): what the rule with forecast saves
+against never cleaning, in TND per year:
+
+| Visit price | Bizerte | Tunis | Sfax | Gabès | Tozeur |
+|---|---|---|---|---|---|
+| 20 TND | 166 | 194 | 353 | 533 | **648** |
+| 40 TND | 97 | 108 | 240 | 386 | 434 |
+| 60 TND | 49 | 72 | 159 | 263 | 284 |
+| 100 TND | 20 | 18 | 58 | 113 | 62 |
+| 150 TND | −15 | −18 | −39 | 21 | 0 |
+
+- **The visit price decides everything.** At 20–60 TND a visit (the owner cleaning, or
+  an installer's marginal cost on a route of customers), cleaning pays everywhere, most
+  in the dry south.
+- **The business reading for the installer:** sell cleaning in the south as a cheap
+  route service, not as single visits.
+- **Why the rule loses a little at 150 TND:** L\* assumes no rain until the next
+  cleaning. Rain sometimes washes the panels soon after a paid visit, and the 7-day
+  forecast only catches part of that.
 
 ## Limitations and known issues
 
-- **Costs are placeholders,** and the Tunisian soiling rate is an assumption. The TND
-  numbers show the method, not real advice. Replace them in `configs/monitoring.yaml`.
+- **Prices are public estimates, not quotes.** The kWh value assumes a self-consuming
+  household in the 301–500 kWh/month band. Net-metered surplus or a business on a
+  medium-voltage tariff has a different value. The visit price is the least certain
+  input, which is why the sweep exists.
+- **The Tunisian soiling rate is an assumption from the literature,** not a
+  measurement. With a real Tunisian system, `soiling.py` would measure it.
 - **Real alerts can't be confirmed without maintenance logs.** That applies to 1423's
   spring over-performance and to 2107's partial losses.
 - **Shading is the weakest cause:** 1–3 hours barely move the daily ratio. Hourly CUSUMs
@@ -193,11 +240,15 @@ soiling. That matches Phase 1.
    - The weather-only model doesn't see the dust, so the slide is visible. I use clear
      days only, to limit its noise.
 5. **How do you decide when to clean?**
-   - Compare the value of the energy the dirt is costing (loss × daily energy × 30 days ×
-     tariff) with the visit cost.
+   - Clean when the loss reaches L\* = √(2·C·r / (E·p)), the economic order quantity:
+     it minimizes visit cost plus lost energy per day. Never clean if L\* is above the
+     maximum soiling.
    - Wait if washing rain is forecast within a week.
-   - In a backtest on 9 years of real Tunisian weather, this beat never cleaning and
-     fixed schedules at every site, with most of the value in the dry south.
+   - My first rule compared "clean now" with "never clean again" and over-cleaned. A
+     sweep over visit prices exposed it.
+   - Backtested on 9 years of real Tunisian weather with STEG prices: at 150 TND a
+     visit, cleaning a home system barely pays. At 20–60 TND it saves 50–650 TND a
+     year, most in the south.
 
 ## Try it yourself
 
@@ -210,6 +261,7 @@ soiling. That matches Phase 1.
    Compare the alert counts per site and the false alarms per year with the tables
    above. Why does a detector need a minimum effect size, not just statistical
    significance? Put it back to `0.05` afterwards.
-2. In `configs/monitoring.yaml`, change `cleaning.soiling_rate_pct_per_day` to `0.5` and
-   `cost_fixed_tnd` to `20`, then rerun. Does monthly cleaning become worth it anywhere?
-   Which site benefits most from the rule, and why?
+2. In `configs/monitoring.yaml`, change `cleaning.tariff_tnd_per_kwh` to `0.414` (the
+   top STEG band) and add `tozeur: 0.3` under `site_soiling_rate_pct_per_day`, then
+   rerun. Why does Tozeur now get cleanings, even though dust builds up *more slowly*?
+   Check your answer with the L\* formula.
