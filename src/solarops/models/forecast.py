@@ -16,6 +16,11 @@ Day-1/day-2 forecasts exist only from 2024-03. Training before that uses the
 historical forecasts (short leads) for every horizon: real forecasts, but better than
 what a 24-48 h forecast would really have. The test year always uses the honest source.
 The 'optimistic' score (test on historical forecasts) is reported too, to show the gap.
+
+Two variants:
+  with lags  (default)   past power is a feature: the best model for a monitored site
+  no lags                weather + physics only: usable where there is no power history,
+                         e.g. a forecast for any location (the API's /forecast)
 """
 
 from typing import Any
@@ -40,6 +45,13 @@ from solarops.models.baseline import (
 from solarops.models.evaluate import holdout_split, metrics, skill_score
 
 METHODS = ["model", "physics", "persistence", "clearsky"]
+POWER_LAGS = ["power_same_hour_lag", "power_mean_24h_lag"]
+
+
+def model_columns(features: pd.DataFrame, use_lags: bool) -> list[str]:
+    """The columns the model is trained on (the lag columns stay in the table: the
+    persistence baseline needs them)."""
+    return [c for c in features.columns if use_lags or c not in POWER_LAGS]
 
 
 def source_for(horizon_h: int) -> Source:
@@ -83,7 +95,9 @@ def stacked(
     return pd.concat(parts)
 
 
-def evaluate_site(df: pd.DataFrame, site: Site) -> tuple[pd.DataFrame, dict[str, Any], Any, dict]:
+def evaluate_site(
+    df: pd.DataFrame, site: Site, use_lags: bool = True
+) -> tuple[pd.DataFrame, dict[str, Any], Any, dict]:
     """Train before the test year, test on it. Returns (predictions, report, booster, info)."""
     cfg = load_model_config()["forecast"]
     target = target_kw_per_kwp(df, site)
@@ -95,7 +109,8 @@ def evaluate_site(df: pd.DataFrame, site: Site) -> tuple[pd.DataFrame, dict[str,
     x_train = stacked(df, site, train_idx, fallback_to_hfc=True)
     y_train = target.reindex(x_train.index)
     physics_scale = fit_scale(x_train["physics_kw_per_kwp"], y_train)
-    booster = lgbm.train(x_train, y_train, physics_baseline(x_train, physics_scale))
+    columns = model_columns(x_train, use_lags)
+    booster = lgbm.train(x_train[columns], y_train, physics_baseline(x_train, physics_scale))
 
     clearsky = clearsky_kw_per_kwp(df.index, site)
     clearsky_scale = fit_scale(clearsky.reindex(train_idx), target.loc[train_idx])
@@ -120,6 +135,7 @@ def evaluate_site(df: pd.DataFrame, site: Site) -> tuple[pd.DataFrame, dict[str,
     info = {
         "site": site.id,
         "model": "forecast",
+        "uses_power_lags": use_lags,
         "target": "ac_power_w / (capacity_kwp * 1000)",
         "capacity_kwp": site.capacity_kwp,
         "horizons_h": cfg["horizons_h"],

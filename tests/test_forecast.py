@@ -74,3 +74,13 @@ def test_evaluate_site_reports_every_horizon_and_beats_clearsky() -> None:
     assert set(report["by_horizon"]) == {1, 24, 48}
     assert pd.Timestamp(info["train_period"][1]) < pd.Timestamp("2023-09-29", tz="UTC")
     assert report["all_horizons"]["skill_vs_clearsky"] > 0.3
+
+
+def test_no_lag_variant_never_sees_past_power() -> None:
+    df = with_forecasts(synthetic_site(2), noise=0.05, d_start="2023-01-01")
+    predictions, report, booster, info = forecast.evaluate_site(df, SITE, use_lags=False)
+    assert info["uses_power_lags"] is False
+    assert not set(forecast.POWER_LAGS) & set(booster.feature_name())
+    assert "horizon_h" in booster.feature_name()  # the weather source still depends on it
+    assert predictions["persistence"].notna().any()  # the baseline still gets the lags
+    assert report["all_horizons"]["skill_vs_clearsky"] > 0.3

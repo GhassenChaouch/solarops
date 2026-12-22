@@ -47,3 +47,10 @@ forecast:
     - {source: hfc, max_horizon_h: 6}
     - {source: d1, max_horizon_h: 24}
     - {source: d2, max_horizon_h: 48}
+
+serving:
+  # The API's /forecast works for any location, so it can't use past power: it serves the
+  # no-lag variant (2025 test at 2107: RMSE 10.29 % vs physics 10.93 %, skill +0.06).
+  # Falls back to the calibrated physics model if this file is missing.
+  forecast_model: dataprize_2107_forecast_nolag
+  forecast_hours: 48

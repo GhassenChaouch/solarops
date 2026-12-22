@@ -3,20 +3,24 @@
 Errors are plain Python exceptions; main.py turns them into HTTP codes:
   LookupError      -> 404 (unknown site, no model, no data in the range)
   ValueError       -> 422 (bad parameters)
-  WeatherUnavailable (ConnectionError) -> 503
+  openmeteo.WeatherUnavailable (a ConnectionError) -> 503
 """
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pandas as pd
 
 from solarops.api.store import Store
-from solarops.config import Site
+from solarops.config import Site, load_model_config
+from solarops.features.build import build_features
+from solarops.ingestion import openmeteo
+from solarops.ingestion.simulate import simulate_power
 from solarops.models import lgbm
 from solarops.models.baseline import clearsky_kw_per_kwp, physics_baseline
 from solarops.models.performance import FeatureSet, performance_features
-from solarops.monitoring.signals import daily_signal, load_monitoring_config
+from solarops.monitoring import cleaning
+from solarops.monitoring.signals import daily_signal, load_monitoring_config, local_dates
 
 MAX_EXPECTED_DAYS = 31
 
@@ -139,3 +143,148 @@ def alerts(
         }
         for row in table.itertuples()
     ]
+
+
+# --- any location ---------------------------------------------------------------------
+
+
+def custom_site(
+    latitude: float, longitude: float, capacity_kwp: float, tilt_deg: float, azimuth_deg: float
+) -> Site:
+    """A Site for a location that isn't in the registry.
+
+    Its time zone (used only to group hours into local days) is the solar one from the
+    longitude, e.g. Tunis (10.2 E) -> UTC+1. Good enough for daily totals; DST is ignored.
+    """
+    offset = round(longitude / 15)
+    return Site(
+        id="custom",
+        name=f"{latitude:.3f}, {longitude:.3f}",
+        kind="simulated",
+        latitude=latitude,
+        longitude=longitude,
+        timezone=f"Etc/GMT{-offset:+d}",  # the sign of Etc/ names is reversed
+        capacity_kwp=capacity_kwp,
+        tilt_deg=tilt_deg,
+        azimuth_deg=azimuth_deg,
+    )
+
+
+def now_hour() -> pd.Timestamp:
+    return pd.Timestamp(datetime.now(UTC)).floor("h")
+
+
+def site_today(site: Site) -> date:
+    """Today's date at the site (local)."""
+    return pd.Timestamp.now(tz=site.timezone).date()
+
+
+# --- forecast -------------------------------------------------------------------------
+
+
+def forecast(store: Store, site: Site, issued: pd.Timestamp | None = None) -> dict[str, Any]:
+    """Power for the next 48 h from the latest Open-Meteo forecast run.
+
+    The weather goes through the training feature pipeline (build_features); each hour's
+    lead time is the horizon_h feature. The model is the no-lag variant (no past power
+    needed), so this works anywhere; without the model file, the calibrated physics.
+    """
+    cfg = load_model_config()["serving"]
+    issued = issued if issued is not None else now_hour()
+    weather = openmeteo.fetch_live(site, past_days=1, forecast_days=3)
+    hours = cfg["forecast_hours"]
+    weather = weather[
+        (weather.index > issued) & (weather.index <= issued + pd.Timedelta(hours=hours))
+    ]
+    if weather.empty:
+        raise openmeteo.WeatherUnavailable("the forecast has no hours after the issue time")
+
+    features = build_features(weather, site, "observed")
+    features["horizon_h"] = ((features.index - issued) / pd.Timedelta(hours=1)).astype(float)
+    method, scale = "physics", 1.0
+    if store.has_model(cfg["forecast_model"]):
+        booster, info = store.model(cfg["forecast_model"])
+        scale = info["physics_scale"]
+        base = physics_baseline(features, scale)
+        per_kwp = lgbm.predict(booster, features, base).fillna(0.0)
+        method = "model"
+    else:
+        base = physics_baseline(features, scale)
+        per_kwp = base.clip(lower=0)
+
+    kw = per_kwp * site.capacity_kwp
+    hourly = pd.DataFrame(
+        {
+            "time": features.index,
+            "horizon_h": features["horizon_h"].astype(int),
+            "kw": kw.round(3),
+            "physics_kw": (base.clip(lower=0) * site.capacity_kwp).round(3),
+            "ghi_wm2": weather["ghi_wm2"].round(1),
+            "cloud_cover_pct": weather["cloud_cover_pct"].round(0),
+            "temp_air_c": weather["temp_air_c"].round(1),
+            "precip_mm": weather["precip_mm"].round(1),
+        }
+    )
+    daily = kw.groupby(local_dates(kw.index, site)).sum().round(2)
+    return {
+        "site_id": site.id,
+        "issued_at": issued.to_pydatetime(),
+        "method": method,
+        "model": cfg["forecast_model"] if method == "model" else None,
+        "capacity_kwp": site.capacity_kwp,
+        "timezone": site.timezone,
+        "hourly": hourly.to_dict(orient="records"),
+        "daily": [{"date": d, "kwh": float(v)} for d, v in daily.items()],
+    }
+
+
+# --- cleaning -------------------------------------------------------------------------
+
+
+def cleaning_advice(
+    store: Store, site: Site, last_cleaned: date | None = None, today: date | None = None
+) -> dict[str, Any]:
+    """Today's cleaning advice from live weather.
+
+    Open-Meteo gives the last 92 days (rain -> soiling since the last washing rain) and the
+    next 8 days (rain forecast). Daily energy is simulated with pvlib from the same weather,
+    so this works for any location. Soiling rate and prices: configs/monitoring.yaml.
+    """
+    s = cleaning.settings_for(site)
+    weather = openmeteo.fetch_live(site, past_days=92, forecast_days=8)
+    power = simulate_power(weather.fillna({"wind_speed_ms": 1.0}), site)["ac_power_w"]
+    days = local_dates(weather.index, site)
+    energy = (power.groupby(days).sum() / 1000).rename("kwh")
+    rain = weather["precip_mm"].groupby(days).sum()
+    energy.index = rain.index = pd.DatetimeIndex(rain.index)
+
+    today_ts = pd.Timestamp(today or site_today(site))
+    if today_ts not in rain.index:
+        raise openmeteo.WeatherUnavailable(f"no weather for {today_ts.date()} in the forecast")
+    past_energy = energy[energy.index < today_ts].iloc[-14:]
+    recent = float(past_energy.mean())
+    loss = cleaning.current_loss(
+        rain[rain.index <= today_ts], s, pd.Timestamp(last_cleaned) if last_cleaned else None
+    )
+    ahead = rain[rain.index >= today_ts].iloc[: s.forecast_days]
+    advice = cleaning.recommend(loss, recent, ahead, s, today_ts)
+    wet = rain[(rain.index <= today_ts) & (rain >= s.rain_reset_mm)]
+
+    backtest = None
+    try:
+        table = store.monitoring_csv("cleaning_backtest.csv")
+        rows = table[table["site"] == site.id]
+        if len(rows):
+            backtest = rows.drop(columns="site").to_dict(orient="records")
+    except FileNotFoundError:
+        pass
+    return {
+        "site_id": site.id,
+        **advice,
+        "recent_daily_kwh": round(recent, 2),
+        "last_washing_rain": wet.index[-1].date() if len(wet) else None,
+        "rain_next_days": [{"date": d.date(), "mm": round(float(v), 1)} for d, v in ahead.items()],
+        "soiling_rate_pct_per_day": round(100 * s.rate, 3),
+        "tariff_tnd_per_kwh": s.tariff_tnd_per_kwh,
+        "backtest": backtest,
+    }

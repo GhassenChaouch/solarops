@@ -78,3 +78,59 @@ class Alert(BaseModel):
     open: bool
     mean_ratio: float = Field(description="actual / expected during the alert")
     lost_kwh_per_kwp: float = Field(description="negative for over-performance")
+
+
+CleaningAction = Literal["clean_now", "wait_for_rain", "not_yet"]
+
+
+class ForecastHour(BaseModel):
+    time: datetime = Field(description="end of the hour, UTC")
+    horizon_h: int = Field(description="hours after the issue time")
+    kw: float
+    physics_kw: float = Field(description="calibrated pvlib model alone")
+    ghi_wm2: float
+    cloud_cover_pct: float
+    temp_air_c: float
+    precip_mm: float
+
+
+class EnergyDay(BaseModel):
+    date: date_ = Field(description="local date")
+    kwh: float
+
+
+class Forecast(BaseModel):
+    site_id: str
+    issued_at: datetime
+    method: Literal["model", "physics"]
+    model: str | None
+    capacity_kwp: float
+    timezone: str
+    hourly: list[ForecastHour]
+    daily: list[EnergyDay]
+
+
+class RainDay(BaseModel):
+    date: date_
+    mm: float
+
+
+class CleaningAdvice(BaseModel):
+    site_id: str
+    date: date_
+    action: CleaningAction
+    reason: str
+    soiling_loss_pct: float = Field(description="estimated from dry days since the last wash")
+    clean_at_loss_pct: float | None = Field(
+        description="loss at which a visit pays (L*); None: never pays at current output"
+    )
+    worth_it_from: date_ | None = None
+    visit_cost_tnd: float
+    tariff_tnd_per_kwh: float
+    soiling_rate_pct_per_day: float = Field(description="assumed unless measured")
+    recent_daily_kwh: float
+    last_washing_rain: date_ | None
+    rain_next_days: list[RainDay]
+    backtest: list[dict[str, float | str]] | None = Field(
+        None, description="strategies compared on 2017-2025 weather (Tunisian sites)"
+    )

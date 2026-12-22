@@ -83,16 +83,49 @@ def _session() -> requests.Session:
     return session
 
 
-def _get_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
+class WeatherUnavailable(ConnectionError):
+    """Open-Meteo could not be reached or refused the request (the API answers 503)."""
+
+
+@lru_cache
+def _live_session() -> requests.Session:
+    """Session for LIVE forecasts: responses expire (a forecast is refreshed every few
+    hours), stored apart from the never-expiring historical cache."""
+    cfg = load_settings()["openmeteo"]
+    cache_file = data_path("cache") / "openmeteo" / "live_cache"
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    session = requests_cache.CachedSession(
+        str(cache_file),
+        backend="sqlite",
+        expire_after=timedelta(minutes=cfg["live_cache_minutes"]),
+    )
+    retry = Retry(
+        total=cfg["live_max_retries"],
+        backoff_factor=1,
+        status_forcelist=[429, 500, 502, 503, 504],
+        allowed_methods=["GET"],
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    return session
+
+
+def _get_json(
+    url: str,
+    params: dict[str, Any],
+    session: requests.Session | None = None,
+    attempts: int | None = None,
+    timeout: float = 120,
+) -> dict[str, Any]:
     """GET with cache and retries; pause after each real (uncached) call.
 
     The adapter retries failed requests (429, 5xx). A response body that breaks while
     being read (ChunkedEncodingError) is not covered by it, so it is retried here.
     """
-    attempts = load_settings()["openmeteo"]["max_retries"]  # also retries timeouts
+    session = session or _session()
+    attempts = attempts or load_settings()["openmeteo"]["max_retries"]  # + timeouts
     for attempt in range(1, attempts + 1):
         try:
-            response = _session().get(url, params=params, timeout=120)
+            response = session.get(url, params=params, timeout=timeout)
             break
         except (
             requests.exceptions.ChunkedEncodingError,
@@ -245,3 +278,29 @@ def fetch_air_quality(site: Site, start: date, end: date) -> pd.DataFrame:
         parts.append(parse_hourly(_get_json(url, params), AIR_QUALITY_VARIABLES))
     df = pd.concat(parts)
     return df[~df.index.duplicated()].reindex(full_index)
+
+
+def fetch_live(site: Site, past_days: int, forecast_days: int) -> pd.DataFrame:
+    """Latest forecast run for a site: `past_days` of recent hours (best estimate of what
+    happened, incl. rain) and `forecast_days` ahead, hourly, UTC, our column names
+    (FORECAST_VARIABLES). Raises WeatherUnavailable when Open-Meteo can't answer."""
+    cfg = load_settings()["openmeteo"]
+    params = {
+        "latitude": site.latitude,
+        "longitude": site.longitude,
+        "timezone": "GMT",
+        "wind_speed_unit": "ms",
+        "tilt": site.tilt_deg,
+        "azimuth": openmeteo_azimuth(site.azimuth_deg),
+        "hourly": ",".join(FORECAST_VARIABLES),
+        "models": cfg["live_model"],
+        "past_days": past_days,
+        "forecast_days": forecast_days,
+    }
+    try:
+        payload = _get_json(
+            cfg["forecast_url"], params, _live_session(), cfg["live_max_retries"], timeout=20
+        )
+    except (requests.RequestException, RuntimeError) as err:
+        raise WeatherUnavailable(f"Open-Meteo forecast unavailable: {err}") from err
+    return parse_hourly(payload, FORECAST_VARIABLES)

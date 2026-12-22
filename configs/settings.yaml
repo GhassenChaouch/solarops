@@ -20,6 +20,10 @@ openmeteo:
   historical_forecast_url: https://historical-forecast-api.open-meteo.com/v1/forecast
   previous_runs_url: https://previous-runs-api.open-meteo.com/v1/forecast
   air_quality_url: https://air-quality-api.open-meteo.com/v1/air-quality
+  forecast_url: https://api.open-meteo.com/v1/forecast   # live forecasts (the API)
+  live_model: ecmwf_ifs           # same model as the historical forecasts used in training
+  live_cache_minutes: 60          # live responses are reused for this long, then refetched
+  live_max_retries: 2             # the API answers 503 instead of waiting a long time
   # Free tier: 600 calls/min, 5000/hour, 10000/day. Stay far below.
   min_seconds_between_calls: 0.5
   max_retries: 5

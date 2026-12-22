@@ -19,6 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from solarops.api import schemas, service
 from solarops.api.store import Store
 from solarops.config import Site, load_sites
+from solarops.ingestion.openmeteo import WeatherUnavailable
 
 MONITORING_OUTPUTS = ["alerts.csv", "cleaning_plan.csv", "cleaning_backtest.csv"]
 
@@ -49,8 +50,33 @@ def run[T](work: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         return work(*args, **kwargs)
     except LookupError as err:
         raise HTTPException(404, str(err)) from err
+    except WeatherUnavailable as err:
+        raise HTTPException(503, str(err)) from err
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
+
+
+def located_site(
+    site_id: Annotated[str | None, Query(description="a registered site, or give lat/lon")] = None,
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
+    kwp: Annotated[float, Query(gt=0, le=100_000, description="capacity, kWp")] = 10.0,
+    tilt: Annotated[float, Query(ge=0, le=90)] = 30.0,
+    azimuth: Annotated[
+        float | None, Query(ge=0, lt=360, description="180 = south; default: toward the equator")
+    ] = None,
+) -> Site:
+    """Dependency: a registered site, or a system at any latitude/longitude."""
+    if site_id:
+        return site_or_404(site_id)
+    if lat is None or lon is None:
+        raise HTTPException(422, "give site_id, or lat and lon")
+    if azimuth is None:
+        azimuth = 180.0 if lat >= 0 else 0.0
+    return service.custom_site(lat, lon, kwp, tilt, azimuth)
+
+
+SiteDep = Annotated[Site, Depends(located_site)]
 
 
 app = FastAPI(
@@ -124,3 +150,19 @@ def alerts(
     if site_id:
         site_or_404(site_id)
     return run(service.alerts, store, site_id, kind, since)
+
+
+@app.get("/forecast", response_model=schemas.Forecast, tags=["forecast"])
+def forecast(store: StoreDep, site: SiteDep) -> dict[str, Any]:
+    """Power for the next 48 h, anywhere, from the latest Open-Meteo forecast."""
+    return run(service.forecast, store, site)
+
+
+@app.get("/cleaning", response_model=schemas.CleaningAdvice, tags=["cleaning"])
+def cleaning_advice(
+    store: StoreDep,
+    site: SiteDep,
+    last_cleaned: Annotated[date | None, Query(description="date of the last cleaning")] = None,
+) -> dict[str, Any]:
+    """Clean now, wait for the forecast rain, or not yet, with the numbers behind it."""
+    return run(service.cleaning_advice, store, site, last_cleaned)

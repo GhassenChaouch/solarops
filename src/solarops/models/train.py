@@ -39,13 +39,15 @@ def train_performance(site_id: str) -> dict[str, Any]:
     return results
 
 
-def train_forecast(site_id: str) -> dict[str, Any]:
-    """Evaluate and save the forecast model of one site."""
+def train_forecast(site_id: str, use_lags: bool = True) -> dict[str, Any]:
+    """Evaluate and save the forecast model of one site (name ends in _nolag without lags)."""
     site = get_site(site_id)
-    predictions, report, booster, info = forecast.evaluate_site(load_processed(site_id), site)
+    df = load_processed(site_id)
+    predictions, report, booster, info = forecast.evaluate_site(df, site, use_lags)
     out = models_dir()
-    predictions.to_parquet(out / f"{site_id}_forecast_test.parquet")
-    lgbm.save(booster, out, f"{site_id}_forecast", {**info, "test": report["all_horizons"]})
+    name = f"{site_id}_forecast" + ("" if use_lags else "_nolag")
+    predictions.to_parquet(out / f"{name}_test.parquet")
+    lgbm.save(booster, out, name, {**info, "test": report["all_horizons"]})
     return report
 
 
@@ -66,5 +68,6 @@ def train_all(site_ids: list[str] | None = None) -> dict[str, Any]:
         if site_ids is None or site_id in site_ids:
             print(f"forecast: {site_id}", flush=True)
             all_metrics["forecast"][site_id] = train_forecast(site_id)
+            all_metrics["forecast"][f"{site_id}_nolag"] = train_forecast(site_id, use_lags=False)
     metrics_path.write_text(json.dumps(all_metrics, indent=2))
     return all_metrics
