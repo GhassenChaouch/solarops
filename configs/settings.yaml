@@ -50,3 +50,15 @@ cleaning:
   ratio_outlier_high: 1.3
   outage_min_poa_insolation_kwh_m2: 1.0  # daily POA above this with ~0 AC: outage day
   max_gap_fill: 1h                # gaps up to this length are interpolated
+
+simulation:
+  # pvlib model for sites without real production data (the Tunisian cities).
+  start: "2017-01-01"           # same period as the forecast data
+  end: "2025-12-31"
+  transposition: perez          # GHI/DNI/DHI -> plane of array
+  temperature_model: open_rack_glass_polymer  # SAPM cell temperature parameters
+  gamma_pdc: -0.004             # power temperature coefficient, 1/degC (crystalline Si)
+  dc_ac_ratio: 1.2              # inverter AC rating = kWp / 1.2
+  inverter_efficiency: 0.96
+  system_losses_pct: 14         # PVWatts default: soiling, wiring, mismatch, availability...
+  albedo: 0.2
