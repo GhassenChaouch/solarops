@@ -9,7 +9,8 @@ from solarops.ingestion.dataprize import fahrenheit_to_celsius, to_utc_index
 def test_local_times_are_localized_with_dst() -> None:
     raw = pd.DataFrame({"measured_on": ["2019-07-01 12:00", "2019-01-15 12:00"], "x": [1, 2]})
     out = to_utc_index(raw, "America/Los_Angeles")
-    assert list(out.index.hour) == [19, 20]  # PDT = UTC-7, PST = UTC-8 (sorted by time)
+    # Sorted by time: January (PST = UTC-8) first, then July (PDT = UTC-7).
+    assert list(out.index.hour) == [20, 19]
     assert "measured_on" not in out.columns
 
 
