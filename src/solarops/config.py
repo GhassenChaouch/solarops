@@ -124,3 +124,15 @@ def data_path(kind: Literal["data", "raw", "interim", "processed", "cache"]) -> 
     if root:
         relative = Path(root) / relative.relative_to("data")
     return relative if relative.is_absolute() else REPO_ROOT / relative
+
+
+def load_model_config(path: Path = CONFIG_DIR / "models.yaml") -> dict[str, Any]:
+    """Model settings (configs/models.yaml)."""
+    with path.open(encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def models_dir() -> Path:
+    """Folder for trained model files and metrics (configs/models.yaml 'output_dir')."""
+    relative = Path(load_model_config()["output_dir"])
+    return relative if relative.is_absolute() else REPO_ROOT / relative

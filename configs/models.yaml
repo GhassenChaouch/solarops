@@ -1,0 +1,49 @@
+# Phase 3 model settings. Target = AC power per kWp installed (0 to ~1).
+# Models are written to output_dir (relative to the repo root; gitignored, for DVC/MLflow).
+
+output_dir: models
+
+lightgbm:
+  # Native LightGBM parameters (lgb.train). Fixed number of rounds, no early stopping:
+  # the time splits are already used for evaluation.
+  # The models learn a CORRECTION to the calibrated physics model (target minus
+  # physics), not the power itself: on Open-Meteo weather this beat predicting power
+  # directly on all 5 sites (Phase 3 note). Strong regularization, because hourly
+  # weather errors are large and a flexible model memorizes them.
+  params:
+    objective: regression     # squared error -> we report RMSE
+    learning_rate: 0.03
+    num_leaves: 15
+    min_data_in_leaf: 300
+    feature_fraction: 0.8
+    bagging_fraction: 0.8
+    bagging_freq: 1
+    lambda_l2: 10.0
+    seed: 42
+    verbose: -1
+  num_boost_round: 400
+
+performance:
+  # observed weather -> expected power; used in Phase 4 for faults and soiling.
+  sites: [pvdaq_1423, pvdaq_1418, pvdaq_1403, pvdaq_4, dataprize_2107]
+  # weather: Open-Meteo only (works at any site)
+  # weather_sensors: + the site's own POA and module temperature sensors
+  feature_sets: [weather, weather_sensors]
+  gap_hours: 24               # between train and test in the yearly splits
+  min_train_days: 300         # first test year needs ~a year of history
+
+forecast:
+  # forecast weather -> power 1-48 h ahead. Only 2107 has day-ahead forecasts (from 2024-03)
+  # overlapping its production, so it is the only site with an honest forecast score.
+  sites: [dataprize_2107]
+  test_start: "2025-01-01"
+  gap_hours: 48               # no target hour, lag or rolling mean crosses into the test year
+  horizons_h: [1, 2, 3, 6, 9, 12, 18, 24, 30, 36, 42, 48]
+  # weather source per horizon: the forecast whose lead time is at least the horizon
+  #   hfc: stitched short-range forecasts (lead ~0-6 h)
+  #   d1:  forecast issued ~24 h before (lead ~24-30 h)
+  #   d2:  forecast issued ~48 h before (lead ~48-54 h)
+  sources:
+    - {source: hfc, max_horizon_h: 6}
+    - {source: d1, max_horizon_h: 24}
+    - {source: d2, max_horizon_h: 48}
