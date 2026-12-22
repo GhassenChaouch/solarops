@@ -84,8 +84,24 @@ def _session() -> requests.Session:
 
 
 def _get_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
-    """GET with cache and retries; pause after each real (uncached) call."""
-    response = _session().get(url, params=params, timeout=120)
+    """GET with cache and retries; pause after each real (uncached) call.
+
+    The adapter retries failed requests (429, 5xx). A response body that breaks while
+    being read (ChunkedEncodingError) is not covered by it, so it is retried here.
+    """
+    attempts = load_settings()["openmeteo"]["max_retries"]  # also retries timeouts
+    for attempt in range(1, attempts + 1):
+        try:
+            response = _session().get(url, params=params, timeout=120)
+            break
+        except (
+            requests.exceptions.ChunkedEncodingError,
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout,
+        ):
+            if attempt == attempts:
+                raise
+            time.sleep(2**attempt)
     if not getattr(response, "from_cache", False):
         time.sleep(load_settings()["openmeteo"]["min_seconds_between_calls"])
     if response.status_code != 200:
