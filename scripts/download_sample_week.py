@@ -94,13 +94,32 @@ def load_metrics() -> pd.DataFrame:
     return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
 
 
-def pivot_wide(long: pd.DataFrame, metrics: pd.DataFrame) -> pd.DataFrame:
+def to_utc(long: pd.DataFrame, local_tz: str | None) -> pd.Series:
+    """UTC timestamps from `utc_measured_on`, rebuilt from `measured_on` where missing.
+
+    Some older days have `utc_measured_on` entirely empty. Then local time is converted
+    with the system's local clock: an IANA zone (follows DST) or a fixed offset such as
+    'Etc/GMT+7' (= UTC-7 all year). Ambiguous / non-existent DST hours become NaT.
+    """
+    utc = pd.to_datetime(long["utc_measured_on"]).dt.tz_localize("UTC")
+    missing = utc.isna()
+    if missing.any() and local_tz is not None:
+        local = pd.to_datetime(long.loc[missing, "measured_on"])
+        rebuilt = local.dt.tz_localize(local_tz, ambiguous="NaT", nonexistent="NaT")
+        utc[missing] = rebuilt.dt.tz_convert("UTC")
+    return utc
+
+
+def pivot_wide(
+    long: pd.DataFrame, metrics: pd.DataFrame, local_tz: str | None = None
+) -> pd.DataFrame:
     """Long -> wide: one column per metric named '<sensor_name>__<metric_id>', UTC index."""
     names = metrics.set_index("metric_id")["sensor_name"]
     long = long.assign(
         column=long["metric_id"].map(lambda m: f"{names.get(m, 'unknown')}__{m}"),
-        utc=pd.to_datetime(long["utc_measured_on"]).dt.tz_localize("UTC"),
+        utc=to_utc(long, local_tz),
     )
+    long = long[long["utc"].notna()]
     # pivot_table averages duplicates (same metric and timestamp), which do occur.
     wide = long.pivot_table(index="utc", columns="column", values="value", aggfunc="mean")
     wide.columns.name = None
