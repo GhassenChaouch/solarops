@@ -41,3 +41,6 @@ mlartifacts/
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Trained models (tracked by DVC / MLflow, not git) ---
+/models/
