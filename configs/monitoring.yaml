@@ -49,17 +49,33 @@ soiling:
   min_clear_days: 7               # clear days needed inside a dry period to fit a slope
 
 cleaning:
-  # !!! PLACEHOLDERS: replace with real Tunisian prices before using the numbers !!!
-  tariff_tnd_per_kwh: 0.25        # PLACEHOLDER: value of one kWh (tariff or avoided purchase)
-  cost_fixed_tnd: 40.0            # PLACEHOLDER: travel + setup per cleaning visit
-  cost_per_kwp_tnd: 3.0           # PLACEHOLDER: labour and water per kWp cleaned
-  # Soiling assumption for sites without measured data (the Tunisian cities).
-  # ASSUMPTION, to replace with a measured rate: dusty arid sites often lose a few
-  # tenths of a percent per day; it depends on dust storms, traffic, tilt, rain.
-  soiling_rate_pct_per_day: 0.2
-  site_soiling_rate_pct_per_day: {}   # per-site overrides, e.g. {tozeur: 0.4}
+  # Prices researched on 2026-12-22 (sources below). Central estimates for a 10 kWp
+  # residential system; check them against real quotes before relying on the TND figures.
+  #
+  # Value of one kWh = the STEG price a self-consuming household avoids paying.
+  # STEG low-voltage residential tariff, in force since 1 May 2022, excl. tax (millimes/kWh):
+  # 176 (<= 200 kWh/month), 218 (201-300), 341 (301-500), 414 (> 500).
+  # Source: https://www.steg.com.tn/fr/page/les-tarifs-d%C3%A9lectricit%C3%A9
+  # A home that bothers with solar usually consumes 300-500 kWh/month -> 0.341 TND/kWh.
+  tariff_tnd_per_kwh: 0.341
+  # Cleaning visit: installers quote 200-600 DT for a professional intervention and ~200 DT
+  # for two cleanings a year of a 5 kW system (https://solynenergy.com/entretien-de-panneau-solaire-en-tunisie/,
+  # https://protunisie.com/energie-solaire/installations-photovoltaiques-industrielles/maintenance-photovoltaique-industrielle-en-tunisie/).
+  # Chosen: 80 DT per visit + 7 DT per kWp -> 150 DT for 10 kWp, the low end of single
+  # interventions (an installer cleaning its own fleet, no call-out premium).
+  cost_fixed_tnd: 80.0
+  cost_per_kwp_tnd: 7.0
+  # Soiling rate for sites without measured data (the Tunisian cities). No Tunisian study
+  # was found; dry-period measurements in semi-arid North Africa and Mediterranean sites
+  # report ~0.35-0.5 %/day (IEA PVPS Task 13 soiling report,
+  # https://iea-pvps.org/wp-content/uploads/2023/01/IEA-PVPS-T13-21-2022-REPORT-Soiling-Losses-PV-Plants.pdf,
+  # and studies cited there). Chosen: 0.3 %/day on the coast, 0.45 %/day in Saharan Tozeur.
+  # ASSUMPTION: replace with a rate measured on a Tunisian site (soiling.py) when available.
+  soiling_rate_pct_per_day: 0.3
+  site_soiling_rate_pct_per_day: {tozeur: 0.45}
   max_loss_pct: 25.0              # soiling loss stops growing here
   rain_reset_mm: 5.0
   forecast_days: 7                # look this far ahead for a washing rain
-  payback_days: 30                # clean if the loss avoided over 30 days pays the visit
   fixed_intervals_days: [30, 90]  # fixed schedules compared in the backtest
+  # visit prices tried in the sensitivity run (the least certain input)
+  sweep_visit_costs_tnd: [20, 40, 60, 80, 100, 150, 200]

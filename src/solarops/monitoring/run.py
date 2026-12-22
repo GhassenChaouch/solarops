@@ -6,6 +6,7 @@ Outputs in data/processed/monitoring/:
     fault_summary.csv        recall, precision, delay, cause accuracy, false alarms
     soiling.json             soiling rate per measured site (+ validation on injected soiling)
     cleaning_backtest.csv    cleaning strategies compared on the Tunisian sites
+    cleaning_cost_sweep.csv  rule vs never clean, for a range of visit prices
     cleaning_plan.csv        today's advice per Tunisian site (see `cleaning_plan`)
 
 Plain functions without orchestration: a Prefect flow can call `run_all`.
@@ -99,6 +100,25 @@ def cleaning_plan() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def cleaning_cost_sweep() -> pd.DataFrame:
+    """Rule + forecast vs never cleaning, for each visit price in the config: where is the
+    break-even? (The visit price is the least certain input.)"""
+    rows = []
+    for cost in load_monitoring_config()["cleaning"]["sweep_visit_costs_tnd"]:
+        for site_id in simulated_sites():
+            bt = cleaning.backtest(get_site(site_id), visit_cost_tnd=cost)
+            best = bt.set_index("strategy").loc["rule + 7-day rain forecast"]
+            rows.append(
+                {
+                    "visit_cost_tnd": cost,
+                    "site": site_id,
+                    "cleanings_per_year": best["cleanings_per_year"],
+                    "saving_vs_never_tnd_per_year": best["saving_vs_never_tnd_per_year"],
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def run_all() -> dict[str, Path]:
     out = output_dir()
     paths = {}
@@ -118,6 +138,8 @@ def run_all() -> dict[str, Path]:
     backtest = pd.concat([cleaning.backtest(get_site(s)) for s in simulated_sites()])
     paths["cleaning_backtest"] = out / "cleaning_backtest.csv"
     backtest.to_csv(paths["cleaning_backtest"], index=False)
+    paths["cleaning_cost_sweep"] = out / "cleaning_cost_sweep.csv"
+    cleaning_cost_sweep().to_csv(paths["cleaning_cost_sweep"], index=False)
     paths["cleaning_plan"] = out / "cleaning_plan.csv"
     cleaning_plan().to_csv(paths["cleaning_plan"], index=False)
     return paths

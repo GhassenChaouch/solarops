@@ -25,7 +25,7 @@ if __name__ == "__main__":
     for site, r in json.loads(paths["soiling"].read_text()).items():
         rate, ci, n = r["rate_pct_per_day"], r["ci90"], r["periods"]
         print(f"  {site:16s} {rate:+.3f}  90% CI {ci}  ({n} dry periods)")
-    print("\nCleaning strategies (PLACEHOLDER prices), TND per year")
+    print("\nCleaning strategies (10 kWp, sourced prices), TND per year")
     backtest = pd.read_csv(paths["cleaning_backtest"])
     print(backtest.pivot_table(index="site", columns="strategy", values="total_tnd_per_year"))
     print("\nCleaning plan")
