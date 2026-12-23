@@ -1,6 +1,7 @@
 """Sales quote: STEG bill, net metering, and /estimate (fake archive weather, no network)."""
 
 from copy import deepcopy
+from itertools import pairwise
 
 import pandas as pd
 import pytest
@@ -67,6 +68,11 @@ def test_estimate_endpoint(client: TestClient, fake_archive) -> None:
     assert body["payback_years"] == pytest.approx(
         body["net_price_tnd"] / body["saving_tnd_per_year"], abs=0.1
     )
+    # one saving per year of life, never growing as the panels age, adding up to the total
+    yearly = body["yearly_saving_tnd"]
+    assert len(yearly) == body["lifetime_years"]
+    assert all(a >= b for a, b in pairwise(yearly))
+    assert sum(yearly) == pytest.approx(body["lifetime_saving_tnd"], abs=body["lifetime_years"])
     # the same sunny day every day: every year alike, so the bad year equals the mean
     assert body["yearly_kwh_p90"] == pytest.approx(body["yearly_kwh"], rel=0.01)
 

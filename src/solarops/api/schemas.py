@@ -78,6 +78,10 @@ class Alert(BaseModel):
     open: bool
     mean_ratio: float = Field(description="actual / expected during the alert")
     lost_kwh_per_kwp: float = Field(description="negative for over-performance")
+    lost_kwh: float | None = Field(None, description="whole system, kWh")
+    lost_tnd: float | None = Field(
+        None, description="value of the lost energy at the STEG tariff (configs/monitoring.yaml)"
+    )
 
 
 CleaningAction = Literal["clean_now", "wait_for_rain", "not_yet"]
@@ -172,4 +176,7 @@ class Estimate(BaseModel):
     payback_years: float | None
     lifetime_years: int
     lifetime_saving_tnd: float
+    yearly_saving_tnd: list[float] = Field(
+        default_factory=list, description="bill saving of each year of the life (aging panels)"
+    )
     assumptions: dict[str, object]

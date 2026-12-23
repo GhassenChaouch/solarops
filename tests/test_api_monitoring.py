@@ -58,3 +58,15 @@ def test_alerts_filters(client: TestClient) -> None:
     assert len(client.get("/alerts", params={"since": "2022-03-03"}).json()) == 1
     assert client.get("/alerts", params={"kind": "aliens"}).status_code == 422
     assert client.get("/alerts", params={"site_id": "nowhere"}).status_code == 404
+
+
+def test_alerts_carry_lost_energy_in_kwh_and_tnd(client: TestClient) -> None:
+    """Whole-system loss = loss per kWp x capacity; money = kWh x STEG tariff."""
+    from solarops.config import load_sites
+    from solarops.monitoring.signals import load_monitoring_config
+
+    tariff = load_monitoring_config()["cleaning"]["tariff_tnd_per_kwh"]
+    for alert in client.get("/alerts").json():
+        kwp = load_sites()[alert["site_id"]].capacity_kwp
+        assert alert["lost_kwh"] == round(alert["lost_kwh_per_kwp"] * kwp, 1)
+        assert abs(alert["lost_tnd"] - alert["lost_kwh"] * tariff) < 0.1

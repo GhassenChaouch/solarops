@@ -109,9 +109,10 @@ def quote(
 
     life = cfg["yield"]["lifetime_years"]
     decay = 1 - cfg["yield"]["degradation_pct_per_year"] / 100
-    lifetime_saving = sum(
+    yearly_saving = [
         bill_saving(consumption, (mean_month * decay**year).tolist(), cfg) for year in range(life)
-    )
+    ]
+    lifetime_saving = sum(yearly_saving)
     return {
         "capacity_kwp": site.capacity_kwp,
         "weather_years": [int(y) for y in yearly.index],
@@ -133,6 +134,7 @@ def quote(
         "payback_years": round(net_price / saving, 1) if saving > 0 else None,
         "lifetime_years": life,
         "lifetime_saving_tnd": round(lifetime_saving, 0),
+        "yearly_saving_tnd": [round(s, 0) for s in yearly_saving],
         "assumptions": {
             "billing": cfg["steg"]["billing"],
             "tariff_bands_millimes": cfg["steg"]["bands"],

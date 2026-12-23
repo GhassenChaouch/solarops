@@ -13,7 +13,7 @@ import pandas as pd
 
 from solarops import quote
 from solarops.api.store import Store
-from solarops.config import Site, load_model_config
+from solarops.config import Site, load_model_config, load_sites
 from solarops.features.build import build_features
 from solarops.ingestion import openmeteo
 from solarops.ingestion.simulate import simulate_power
@@ -137,6 +137,16 @@ def alerts(
     if since:
         table = table[table["detected"] >= pd.Timestamp(since)]
     table = table.sort_values("detected", ascending=False)
+    capacity = {i: s.capacity_kwp for i, s in load_sites().items()}
+    tariff = load_monitoring_config()["cleaning"]["tariff_tnd_per_kwh"]
+
+    def lost(row: Any) -> tuple[float | None, float | None]:
+        """Whole-system kWh lost and its STEG value (None for an unknown site)."""
+        if row.site not in capacity:
+            return None, None
+        kwh = float(row.lost_kwh_per_kwp) * capacity[row.site]
+        return round(kwh, 1), round(kwh * tariff, 1)
+
     return [
         {
             "site_id": row.site,
@@ -147,6 +157,8 @@ def alerts(
             "open": bool(pd.isna(row.end)),
             "mean_ratio": round(float(row.mean_ratio), 3),
             "lost_kwh_per_kwp": round(float(row.lost_kwh_per_kwp), 2),
+            "lost_kwh": lost(row)[0],
+            "lost_tnd": lost(row)[1],
         }
         for row in table.itertuples()
     ]
