@@ -44,3 +44,6 @@ Thumbs.db
 
 # --- Trained models (tracked by DVC / MLflow, not git) ---
 /models/
+
+# graphify knowledge graph (personal study aid, regenerate with /graphify)
+graphify-out/
