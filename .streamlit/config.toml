@@ -1,0 +1,26 @@
+# SolarOps dashboard theme. Read by `streamlit run` started from the repo root.
+# One locked light look (simplest for a client presentation): a warm solar accent on a
+# neutral page, and a dark navy sidebar. Fonts stay system fonts so it works offline.
+
+[theme]
+base = "light"
+primaryColor = "#B45309"            # amber-700: dark enough for white button text
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F5F0"
+textColor = "#1F2937"
+linkColor = "#B45309"
+borderColor = "#E5E1D8"
+font = "sans-serif"
+baseRadius = "medium"
+metricValueFontWeight = 700
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+
+[theme.sidebar]
+backgroundColor = "#0F2A43"
+secondaryBackgroundColor = "#173A5A"
+codeBackgroundColor = "#173A5A"
+textColor = "#F8FAFC"
+codeTextColor = "#F8FAFC"
+borderColor = "#24496B"
+primaryColor = "#F59E0B"
+linkColor = "#FBBF24"

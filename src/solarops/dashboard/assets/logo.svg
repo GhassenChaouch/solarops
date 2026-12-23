@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" role="img" aria-label="SolarOps">
+  <g transform="translate(20 20)" stroke="#F59E0B" stroke-width="3" stroke-linecap="round">
+    <line x1="0" y1="-17" x2="0" y2="-13"/>
+    <line x1="0" y1="13" x2="0" y2="17"/>
+    <line x1="-17" y1="0" x2="-13" y2="0"/>
+    <line x1="13" y1="0" x2="17" y2="0"/>
+    <line x1="-12" y1="-12" x2="-9.2" y2="-9.2"/>
+    <line x1="9.2" y1="9.2" x2="12" y2="12"/>
+    <line x1="-12" y1="12" x2="-9.2" y2="9.2"/>
+    <line x1="9.2" y1="-9.2" x2="12" y2="-12"/>
+  </g>
+  <circle cx="20" cy="20" r="8" fill="#F59E0B"/>
+  <text x="44" y="28" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#F59E0B">Solar<tspan fill="#94A3B8">Ops</tspan></text>
+</svg>
