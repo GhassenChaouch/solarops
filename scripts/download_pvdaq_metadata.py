@@ -17,7 +17,16 @@ from botocore.config import Config
 
 BUCKET = "oedi-data-lake"
 PREFIX = "pvdaq/parquet/"
-TABLES = ["system", "site", "mount", "metrics", "inverters", "modules", "meters", "other-instruments"]
+TABLES = [
+    "system",
+    "site",
+    "mount",
+    "metrics",
+    "inverters",
+    "modules",
+    "meters",
+    "other-instruments",
+]
 OUT_DIR = Path("data/raw/pvdaq/metadata")
 MAX_TABLE_MB = 100  # safety limit: metadata should be small, skip anything bigger
 
@@ -49,7 +58,7 @@ def download_table(table: str) -> Path | None:
         return None
     table_dir = OUT_DIR / table
     for key, _ in objects:
-        local = table_dir / key[len(prefix):]
+        local = table_dir / key[len(prefix) :]
         local.parent.mkdir(parents=True, exist_ok=True)
         if not local.exists():  # cache: never download the same file twice
             s3.download_file(BUCKET, key, str(local))
