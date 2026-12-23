@@ -62,7 +62,10 @@ uv run python -m streamlit run src/solarops/dashboard/app.py
 ```
 
 API docs at http://localhost:8000/docs, dashboard at http://localhost:8501. The dashboard
-finds the API with `SOLAROPS_API_URL` (default `http://localhost:8000`).
+finds the API with `SOLAROPS_API_URL` (default `http://localhost:8000`). It is written
+for a client presentation: plain words, one question per page, losses in TND. The
+sidebar **Technical view** switch shows the model details again. Run it from the repo
+root so it picks up the theme in `.streamlit/config.toml`.
 
 | Endpoint | What it returns |
 |---|---|

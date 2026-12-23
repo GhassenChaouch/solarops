@@ -155,8 +155,42 @@ network: the tests replace the Open-Meteo calls with synthetic weather.
   (owner's retraining phase).
 - **For locations outside the registry, the time zone is approximate** (from the
   longitude, no DST), which only affects how hours are grouped into days.
-- **The dashboard has no tests.** It's a thin display layer, checked by hand in the
-  browser.
+- **The dashboard has few tests.** Its wording rules (`dashboard/labels.py`) are tested;
+  the pages are a thin display layer, checked by hand in the browser.
+
+## Addendum: a dashboard a client can read (2026-12-24)
+
+The first dashboard was written for an engineer. It used words like "ratio",
+"out-of-fold", "physics only" and `dead_inverter`, and it never put a number in dinars.
+It was redesigned so it can be shown to a solar company, without losing anything:
+
+- **Home page.** Four cards (Monitor, Clean, Forecast, Quote) and four headline numbers.
+- **The menu is grouped by job:** Monitor (Fleet, Installation health, Problems),
+  Maintain (Cleaning), Sell (Forecast, Quote).
+- **Every page follows the same pattern:** the question it answers, then the answer in
+  large numbers, then the chart, then a "How to read this page" box.
+- **Plain words.** Each alert kind gets a client label, a meaning and a recommended
+  action: "Inverter stopped", "Dirty panels" and so on (`labels.py`). The performance
+  ratio becomes a **health score** with bands: ≥ 95 % healthy, 85–95 % watch,
+  < 85 % needs attention. These bands are for display only; the detector doesn't use them.
+- **Money.** `/alerts` now returns `lost_kwh` (loss per kWp × capacity) and `lost_tnd`
+  (× the STEG tariff from `monitoring.yaml`). `/estimate` returns `yearly_saving_tnd`,
+  one value per year of the system's life. The quote's money-balance chart uses exactly
+  the numbers behind `lifetime_saving_tnd`; it doesn't recompute anything.
+- **Technical view switch** in the sidebar. When it's off, a client sees no model terms.
+  When it's on, the physics line, the model name, the in-sample warning and raw tables
+  come back.
+- **Honesty.** The measured sites are shown as **"Demo · …"** because they are public US
+  systems, not the client's. "Data check" alerts (over-performance) are not counted as
+  energy lost.
+- **Theme** in `.streamlit/config.toml` (amber accent, navy sidebar, system fonts so it
+  works offline) and an SVG logo.
+
+Something to know before a demo: on the Cleaning page, "never clean" costs about the
+same as the SolarOps rule. In this dry climate, dust losses at 10 kWp are small next to a
+150 TND visit. The honest sales message is "SolarOps saves about 1,200 TND/year compared
+with monthly cleaning, and tells you the few times a visit is worth it". It is not
+"cleaning makes money".
 
 ## Interview questions
 
