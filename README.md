@@ -5,8 +5,8 @@ fault and soiling detection, cost-aware panel-cleaning recommendations, and 48-h
 production forecasts for any location (Tunisian cities are first-class sites).
 
 > The app (data, models, monitoring, API, dashboard) is built. MLOps layer: MLflow
-> tracking and model registry, DVC data and pipeline versioning, Prefect flows and a
-> replay simulator done; Docker, CI/CD and cloud come next.
+> tracking and model registry, DVC data and pipeline versioning, Prefect flows with a
+> replay simulator, and Docker are done; CI/CD and cloud come next.
 
 ## Features
 
@@ -117,6 +117,31 @@ root so it picks up the theme in `.streamlit/config.toml`.
 | `POST /estimate` | yield, bill saving and payback for a quote |
 | `GET /live` | replay clock, live alert log, test-fault outcomes |
 | `GET /live/daily?site_id&days` | produced vs expected per replay day |
+
+## Run with Docker
+
+Needs only Docker Desktop. `data/` and `models/` are mounted from this folder
+(`dvc pull` first on a new machine).
+
+```powershell
+docker compose up --build
+```
+
+API at http://localhost:8000/docs and dashboard at http://localhost:8501, healthy in
+about 20 s. Add the engineering tools when needed:
+
+```powershell
+docker compose --profile pipelines up -d
+```
+
+```powershell
+docker compose --profile mlflow up -d mlflow
+```
+
+Prefect UI at http://localhost:4200 (the daily monitoring runs at 06:00 Tunis time) and
+MLflow at http://localhost:5000. The monthly training stays on the host: it needs git
+and the DVC remote. Ports can be changed in `.env` (see `.env.example`). Details:
+`docs/learning/phase-9-docker.md`.
 
 ## Project layout
 
