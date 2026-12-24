@@ -9,12 +9,13 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "boto3>=1.45.5",
-    "fastapi>=0.168.4",
+    "fastapi>=0.165",
     "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
     "mlflow>=3.19.0",
     "pandas>=2.3.3",
     "pandera>=0.37.1",
+    "prefect>=3.9.9",
     "pvlib>=0.15.2",
     "pyarrow>=25.0.1",
     "pyyaml>=6.0.5",

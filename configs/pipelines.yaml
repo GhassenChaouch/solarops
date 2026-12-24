@@ -1,0 +1,34 @@
+# Prefect flows and the replay simulator (Phase 8).
+
+replay:
+  # PVDAQ is historical only. The replay feeds each site's LAST `days` days back one
+  # local day at a time, as if a data logger sent them, with a virtual clock.
+  sites: [pvdaq_1423, pvdaq_1418, pvdaq_4, dataprize_2107]  # 1403: mostly missing data
+  days: 365
+  # Fault detection looks at a trailing window, not the whole history. The replay starts
+  # with this much history already known (scored by the replay model).
+  history_days: 90
+  # The replay model is trained only on data ending this long before the replay start,
+  # so it never sees the days it judges (the Phase 3 models were trained on everything).
+  gap_days: 1
+  feature_set: weather_sensors
+  # A live monitor only reports what it detects now. The detector reruns on a moving
+  # window, so an old event near the window start can look "detected" again: an alert is
+  # new only if its detection day is at most this many days before today. Not 1-2 days:
+  # with more data the detector can date a detection a few days back.
+  new_alert_max_age_days: 7
+  output_dir: live             # under the data folder: clock, batches, expected power, alerts
+  models_subdir: replay        # under models/: the replay models
+  # Optional synthetic faults in the live stream (--inject), so a demo shows an alert.
+  # One fault per site, of a random kind, starting on a random replay day.
+  inject:
+    seed: 7
+    earliest_day: 10           # leave the detector a few days of live data first
+    latest_day: 120
+    min_coverage: 0.8          # start only where >= 80% of the next 30 days have data
+
+schedules:
+  # Cron, in the time zone below. Run by scripts/serve_flows.py.
+  timezone: Africa/Tunis
+  daily_monitoring: "0 6 * * *"     # every day at 06:00: one more replay day
+  training: "0 3 1 * *"             # the 1st of each month at 03:00: dvc repro + push
