@@ -54,3 +54,22 @@ serving:
   # Falls back to the calibrated physics model if this file is missing.
   forecast_model: dataprize_2107_forecast_nolag
   forecast_hours: 48
+
+mlflow:
+  # Experiment tracking (Phase 6). The MLFLOW_TRACKING_URI environment variable wins over
+  # tracking_db, e.g. http://localhost:5000 for a shared MLflow server.
+  tracking_db: mlflow.db       # local SQLite store, relative to the repo root (gitignored)
+  artifact_dir: mlartifacts    # model files of each run (gitignored)
+  experiment: solarops-training
+
+registry:
+  # Registered models and the alias the API should serve. A new version takes the alias
+  # only if it beats the current champion (see src/solarops/models/registry.py).
+  alias: champion
+  models:
+    solarops-forecast: dataprize_2107_forecast_nolag   # the model /forecast serves
+  # Also registered: solarops-performance-<site> = <site>_performance_<this feature set>
+  performance_feature_set: weather_sensors
+  promotion:
+    metric: model_rmse_pct     # lower is better; must beat the champion's
+    min_skill_vs_physics: 0.0  # and the model must beat the physics baseline

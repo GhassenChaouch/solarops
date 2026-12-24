@@ -12,6 +12,7 @@ dependencies = [
     "fastapi>=0.168.4",
     "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
+    "mlflow>=3.19.0",
     "pandas>=2.3.3",
     "pandera>=0.37.1",
     "pvlib>=0.15.2",
