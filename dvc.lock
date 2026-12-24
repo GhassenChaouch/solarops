@@ -1,0 +1,752 @@
+schema: '2.0'
+stages:
+  build@tunis:
+    cmd: uv run python scripts/build_processed.py tunis
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/tunis.parquet
+      hash: md5
+      md5: e02513d788e3198738d26ec915a5560f
+      size: 3793626
+    - path: data/processed/tunis_quality.json
+      hash: md5
+      md5: 3c7dd0f1893113f4fbcdcf6c7e9a4782
+      size: 352
+  build@sfax:
+    cmd: uv run python scripts/build_processed.py sfax
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/sfax.parquet
+      hash: md5
+      md5: aa89dda3c1fc6d6f33fe99dec32a3ad4
+      size: 3775202
+    - path: data/processed/sfax_quality.json
+      hash: md5
+      md5: d3db10ed10431b4a396def829ef4e149
+      size: 351
+  build@tozeur:
+    cmd: uv run python scripts/build_processed.py tozeur
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/tozeur.parquet
+      hash: md5
+      md5: 9d47b3642d823667ca09258d53531553
+      size: 3769436
+    - path: data/processed/tozeur_quality.json
+      hash: md5
+      md5: 207c54e95d6ce88415cebc1409aa1b75
+      size: 353
+  build@gabes:
+    cmd: uv run python scripts/build_processed.py gabes
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/gabes.parquet
+      hash: md5
+      md5: e346702cfb834bb3b9b2b20a3d9229db
+      size: 3773067
+    - path: data/processed/gabes_quality.json
+      hash: md5
+      md5: e0fda550e7149c649e7a18fbc901b213
+      size: 352
+  build@bizerte:
+    cmd: uv run python scripts/build_processed.py bizerte
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/bizerte.parquet
+      hash: md5
+      md5: 891db8621836faa8a23312263f9b64d4
+      size: 3817710
+    - path: data/processed/bizerte_quality.json
+      hash: md5
+      md5: 039389c39e7f4b210a15ed61d7787b51
+      size: 354
+  build@pvdaq_1423:
+    cmd: uv run python scripts/build_processed.py pvdaq_1423
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/pvdaq_1423.parquet
+      hash: md5
+      md5: 58b721b4cde6c0d5fdcd8a6bc6dfa7e8
+      size: 3216548
+    - path: data/processed/pvdaq_1423_quality.json
+      hash: md5
+      md5: 65c99c53ec6ed3461aacfe57929498d3
+      size: 754
+  build@pvdaq_1418:
+    cmd: uv run python scripts/build_processed.py pvdaq_1418
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/pvdaq_1418.parquet
+      hash: md5
+      md5: d9461431aa4cb66a658ce6979298de99
+      size: 1929684
+    - path: data/processed/pvdaq_1418_quality.json
+      hash: md5
+      md5: 54478a8c23c4f5afde6be8b385666d67
+      size: 760
+  build@pvdaq_1403:
+    cmd: uv run python scripts/build_processed.py pvdaq_1403
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/pvdaq_1403.parquet
+      hash: md5
+      md5: 8faed174c4a17d7e5dbfd2acd4d4afc7
+      size: 2427979
+    - path: data/processed/pvdaq_1403_quality.json
+      hash: md5
+      md5: 80bdb0b477e289100767d026946162f8
+      size: 759
+  build@pvdaq_4:
+    cmd: uv run python scripts/build_processed.py pvdaq_4
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/pvdaq_4.parquet
+      hash: md5
+      md5: 132f3bef47275d1b01a054bc4d0032fa
+      size: 6443396
+    - path: data/processed/pvdaq_4_quality.json
+      hash: md5
+      md5: 46e6a54e48049c206fa38ba5e9d6d4ba
+      size: 759
+  build@dataprize_2107:
+    cmd: uv run python scripts/build_processed.py dataprize_2107
+    deps:
+    - path: configs/settings.yaml
+      hash: md5
+      md5: 5f52298eaa71281cc3197d2754a1c8f4
+      size: 3354
+    - path: configs/sites.yaml
+      hash: md5
+      md5: eca4ec33db4d61d5993f500c22262dfb
+      size: 6293
+    - path: data/cache/openmeteo
+      hash: md5
+      md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+      size: 118354137
+      nfiles: 6
+    - path: data/raw/pvdaq/data_prize
+      hash: md5
+      md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+      size: 44838264
+      nfiles: 16
+    - path: data/raw/pvdaq/metadata
+      hash: md5
+      md5: 7bc028cf66aca7a1ef93e35e58626cee.dir
+      size: 648154
+      nfiles: 167
+    - path: data/raw/pvdaq/pvdata
+      hash: md5
+      md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+      size: 1970455954
+      nfiles: 11348
+    - path: scripts/build_processed.py
+      hash: md5
+      md5: 86949119ee37b1040057e9180f6d18a9
+      size: 975
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/ingestion
+      hash: md5
+      md5: 0b9d72cac356eac480d431cc3d3dcc00.dir
+      size: 111918
+      nfiles: 14
+    - path: src/solarops/validation
+      hash: md5
+      md5: c4e92254b14ca67bb96ca25b7f54d3b9.dir
+      size: 9970
+      nfiles: 4
+    outs:
+    - path: data/processed/dataprize_2107.parquet
+      hash: md5
+      md5: 451132e7ed633513e18685aeaf9dffad
+      size: 2963030
+    - path: data/processed/dataprize_2107_quality.json
+      hash: md5
+      md5: 4db44e527067287d535d535640569516
+      size: 775
+  train:
+    cmd: uv run python scripts/train_models.py
+    deps:
+    - path: data/processed/dataprize_2107.parquet
+      hash: md5
+      md5: 451132e7ed633513e18685aeaf9dffad
+      size: 2963030
+    - path: data/processed/pvdaq_1403.parquet
+      hash: md5
+      md5: 8faed174c4a17d7e5dbfd2acd4d4afc7
+      size: 2427979
+    - path: data/processed/pvdaq_1418.parquet
+      hash: md5
+      md5: d9461431aa4cb66a658ce6979298de99
+      size: 1929684
+    - path: data/processed/pvdaq_1423.parquet
+      hash: md5
+      md5: 58b721b4cde6c0d5fdcd8a6bc6dfa7e8
+      size: 3216548
+    - path: data/processed/pvdaq_4.parquet
+      hash: md5
+      md5: 132f3bef47275d1b01a054bc4d0032fa
+      size: 6443396
+    - path: scripts/train_models.py
+      hash: md5
+      md5: 8d230ea7e18a5851e09a7c168619794a
+      size: 2901
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/features
+      hash: md5
+      md5: 6439aebc7e8854e54b58c48116737b7e.dir
+      size: 16139
+      nfiles: 4
+    - path: src/solarops/models
+      hash: md5
+      md5: 51ec8112d0ba89bdcdc03a5823613952.dir
+      size: 55888
+      nfiles: 14
+    params:
+      configs/models.yaml:
+        forecast:
+          sites:
+          - dataprize_2107
+          test_start: '2025-01-01'
+          gap_hours: 48
+          horizons_h:
+          - 1
+          - 2
+          - 3
+          - 6
+          - 9
+          - 12
+          - 18
+          - 24
+          - 30
+          - 36
+          - 42
+          - 48
+          sources:
+          - source: hfc
+            max_horizon_h: 6
+          - source: d1
+            max_horizon_h: 24
+          - source: d2
+            max_horizon_h: 48
+        lightgbm:
+          params:
+            objective: regression
+            learning_rate: 0.03
+            num_leaves: 15
+            min_data_in_leaf: 300
+            feature_fraction: 0.8
+            bagging_fraction: 0.8
+            bagging_freq: 1
+            lambda_l2: 10.0
+            seed: 42
+            verbose: -1
+          num_boost_round: 400
+        performance:
+          sites:
+          - pvdaq_1423
+          - pvdaq_1418
+          - pvdaq_1403
+          - pvdaq_4
+          - dataprize_2107
+          feature_sets:
+          - weather
+          - weather_sensors
+          gap_hours: 24
+          min_train_days: 300
+    outs:
+    - path: models
+      hash: md5
+      md5: 88831a9a11ef484ca509b081743b39c2.dir
+      size: 24454388
+      nfiles: 37
+  monitor:
+    cmd: uv run python scripts/run_monitoring.py
+    deps:
+    - path: configs/monitoring.yaml
+      hash: md5
+      md5: 0b851423150457ef6647c42ab83985c3
+      size: 5138
+    - path: data/processed/bizerte.parquet
+      hash: md5
+      md5: 891db8621836faa8a23312263f9b64d4
+      size: 3817710
+    - path: data/processed/dataprize_2107.parquet
+      hash: md5
+      md5: 451132e7ed633513e18685aeaf9dffad
+      size: 2963030
+    - path: data/processed/gabes.parquet
+      hash: md5
+      md5: e346702cfb834bb3b9b2b20a3d9229db
+      size: 3773067
+    - path: data/processed/pvdaq_1403.parquet
+      hash: md5
+      md5: 8faed174c4a17d7e5dbfd2acd4d4afc7
+      size: 2427979
+    - path: data/processed/pvdaq_1418.parquet
+      hash: md5
+      md5: d9461431aa4cb66a658ce6979298de99
+      size: 1929684
+    - path: data/processed/pvdaq_1423.parquet
+      hash: md5
+      md5: 58b721b4cde6c0d5fdcd8a6bc6dfa7e8
+      size: 3216548
+    - path: data/processed/pvdaq_4.parquet
+      hash: md5
+      md5: 132f3bef47275d1b01a054bc4d0032fa
+      size: 6443396
+    - path: data/processed/sfax.parquet
+      hash: md5
+      md5: aa89dda3c1fc6d6f33fe99dec32a3ad4
+      size: 3775202
+    - path: data/processed/tozeur.parquet
+      hash: md5
+      md5: 9d47b3642d823667ca09258d53531553
+      size: 3769436
+    - path: data/processed/tunis.parquet
+      hash: md5
+      md5: e02513d788e3198738d26ec915a5560f
+      size: 3793626
+    - path: models
+      hash: md5
+      md5: 88831a9a11ef484ca509b081743b39c2.dir
+      size: 24454388
+      nfiles: 37
+    - path: scripts/run_monitoring.py
+      hash: md5
+      md5: e4751aad157a54b930f9a1df44f47d27
+      size: 1330
+    - path: src/solarops/config.py
+      hash: md5
+      md5: a765cf9a58ca6357fd693ebe7f8548e9
+      size: 4917
+    - path: src/solarops/monitoring
+      hash: md5
+      md5: 562d9cd0db1792226cb18c0492d41ce7.dir
+      size: 62146
+      nfiles: 10
+    outs:
+    - path: data/processed/monitoring
+      hash: md5
+      md5: 9fd758db02847c9511f1ac2a989c0397.dir
+      size: 38833
+      nfiles: 7

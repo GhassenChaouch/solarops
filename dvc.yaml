@@ -1,0 +1,77 @@
+# DVC pipeline (Phase 7): raw data -> processed data -> models -> monitoring results.
+#   uv run python -m dvc repro          rerun only the stages whose inputs changed
+#   uv run python -m dvc dag            draw the pipeline
+#   uv run python -m dvc metrics diff   compare model scores with the last commit
+# The raw PVDAQ downloads and the Open-Meteo responses are snapshots tracked with
+# `dvc add` (the *.dvc files under data/), so a rebuild needs no network.
+
+vars:
+  - sites: [tunis, sfax, tozeur, gabes, bizerte, pvdaq_1423, pvdaq_1418, pvdaq_1403,
+            pvdaq_4, dataprize_2107]
+
+stages:
+  build:
+    # One stage per site (build@tunis, build@pvdaq_4, ...): changing one site rebuilds only it.
+    foreach: ${sites}
+    do:
+      cmd: uv run python scripts/build_processed.py ${item}
+      deps:
+        - scripts/build_processed.py
+        - src/solarops/config.py
+        - src/solarops/ingestion
+        - src/solarops/validation
+        - configs/sites.yaml
+        - configs/settings.yaml
+        - data/raw/pvdaq/pvdata
+        - data/raw/pvdaq/data_prize
+        - data/raw/pvdaq/metadata
+        - data/cache/openmeteo
+      outs:
+        - data/processed/${item}.parquet
+        - data/processed/${item}_quality.json
+
+  train:
+    # Also logs every model to MLflow and moves the registry's champion alias.
+    cmd: uv run python scripts/train_models.py
+    deps:
+      - scripts/train_models.py
+      - src/solarops/config.py
+      - src/solarops/features
+      - src/solarops/models
+      - data/processed/pvdaq_1423.parquet
+      - data/processed/pvdaq_1418.parquet
+      - data/processed/pvdaq_1403.parquet
+      - data/processed/pvdaq_4.parquet
+      - data/processed/dataprize_2107.parquet
+    params:
+      - configs/models.yaml:
+          - lightgbm
+          - performance
+          - forecast
+    outs:
+      - models
+
+  monitor:
+    cmd: uv run python scripts/run_monitoring.py
+    deps:
+      - scripts/run_monitoring.py
+      - src/solarops/config.py
+      - src/solarops/monitoring
+      - configs/monitoring.yaml
+      - models
+      - data/processed/tunis.parquet
+      - data/processed/sfax.parquet
+      - data/processed/tozeur.parquet
+      - data/processed/gabes.parquet
+      - data/processed/bizerte.parquet
+      - data/processed/pvdaq_1423.parquet
+      - data/processed/pvdaq_1418.parquet
+      - data/processed/pvdaq_1403.parquet
+      - data/processed/pvdaq_4.parquet
+      - data/processed/dataprize_2107.parquet
+    outs:
+      - data/processed/monitoring
+
+# Model scores, read by `dvc metrics show` / `dvc metrics diff` (written by the train stage).
+metrics:
+  - models/metrics.json
