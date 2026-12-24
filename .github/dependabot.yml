@@ -1,0 +1,27 @@
+# Weekly update pull requests; CI checks each one before it can be merged.
+version: 2
+updates:
+  - package-ecosystem: uv # pyproject.toml + uv.lock
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch: # one PR for the small updates, one per major bump
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions # the actions in .github/workflows
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker # the python base image in docker/Dockerfile
+    directory: /docker
+    schedule:
+      interval: weekly
+      day: monday
