@@ -214,3 +214,31 @@ def training(push_data: bool = True) -> dict[str, Any]:
     registry = champions()
     create_table_artifact(registry, key="model-champions", description="MLflow champions")
     return {"ran": [s for s, r in ran.items() if r], "pushed_files": pushed}
+
+
+# --- serving ---------------------------------------------------------------------------
+
+
+def deployments(with_training: bool = True, track: bool = True) -> list[Any]:
+    """The deployments scripts/serve_flows.py serves, with their schedules
+    (configs/pipelines.yaml). `with_training=False` leaves out the monthly training (it needs
+    the git checkout and the DVC remote); `track=False` makes replay restarts skip MLflow.
+    """
+    from prefect.schedules import Cron
+
+    schedules = replay.load_pipeline_config()["schedules"]
+    tz = schedules["timezone"]
+    served = [
+        daily_monitoring.to_deployment(
+            name="daily", schedule=Cron(schedules["daily_monitoring"], timezone=tz)
+        ),
+        replay_days.to_deployment(name="fast-forward"),  # manual only
+        start_replay.to_deployment(name="restart", parameters={"track": track}),  # manual
+    ]
+    if with_training:
+        served.append(
+            training.to_deployment(
+                name="monthly", schedule=Cron(schedules["training"], timezone=tz)
+            )
+        )
+    return served

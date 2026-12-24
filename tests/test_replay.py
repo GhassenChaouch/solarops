@@ -10,7 +10,12 @@ import pytest
 
 from solarops.config import get_site
 from solarops.pipelines import flows, replay
-from solarops.pipelines.replay import ALERT_COLUMNS, ReplayPaths, ReplayState
+from solarops.pipelines.replay import (
+    ALERT_COLUMNS,
+    ReplayPaths,
+    ReplayState,
+    load_pipeline_config,
+)
 
 SITE = "pvdaq_4"  # Denver, UTC-7: local days differ from UTC days
 
@@ -189,3 +194,30 @@ def test_daily_monitoring_keeps_going_when_one_site_fails(
     assert summary["new_alerts"] == 1
     assert summary["sites"]["pvdaq_4"].startswith("2022-03-01: 24 hours")
     assert "corrupt" in summary["sites"]["pvdaq_1423"]
+
+
+def test_served_deployments_and_their_schedules() -> None:
+    """What scripts/serve_flows.py serves: names, cron and time zone, the Docker options."""
+    from solarops.pipelines.flows import deployments
+
+    served = {d.name: d for d in deployments()}
+    assert set(served) == {"daily", "fast-forward", "restart", "monthly"}
+    daily = served["daily"].schedules[0].schedule
+    assert daily.cron == "0 6 * * *" and daily.timezone == "Africa/Tunis"
+    assert served["restart"].parameters == {"track": True}
+
+    container = {d.name: d for d in deployments(with_training=False, track=False)}
+    assert "monthly" not in container
+    assert container["restart"].parameters == {"track": False}
+
+
+def test_the_prefect_server_can_compute_the_schedule_dates() -> None:
+    """Prefect 3.9.9 + whenever 0.10.5 on Python 3.12 failed on every cron schedule
+    ("tzinfo must be of type ZoneInfo"); whenever 0.11 fixed it. Found by running in Docker.
+    """
+    from prefect.server.schemas.schedules import CronSchedule
+
+    tz = load_pipeline_config()["schedules"]["timezone"]
+    dates = list(CronSchedule(cron="0 6 * * *", timezone=tz)._get_dates_generator(n=2))
+    assert len(dates) == 2
+    assert all(d.hour == 6 and d.utcoffset().total_seconds() == 3600 for d in dates)
