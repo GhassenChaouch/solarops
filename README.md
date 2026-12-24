@@ -1,12 +1,14 @@
 # SolarOps
 
+[![CI](https://github.com/GhassenChaouch/solarops/actions/workflows/ci.yml/badge.svg)](https://github.com/GhassenChaouch/solarops/actions/workflows/ci.yml)
+
 End-to-end MLOps platform for solar operations & maintenance: performance monitoring,
 fault and soiling detection, cost-aware panel-cleaning recommendations, and 48-hour
 production forecasts for any location (Tunisian cities are first-class sites).
 
 > The app (data, models, monitoring, API, dashboard) is built. MLOps layer: MLflow
 > tracking and model registry, DVC data and pipeline versioning, Prefect flows with a
-> replay simulator, and Docker are done; CI/CD and cloud come next.
+> replay simulator, Docker, and CI/CD (GitHub Actions) are done; the cloud comes next.
 
 ## Features
 
@@ -142,6 +144,26 @@ Prefect UI at http://localhost:4200 (the daily monitoring runs at 06:00 Tunis ti
 MLflow at http://localhost:5000. The monthly training stays on the host: it needs git
 and the DVC remote. Ports can be changed in `.env` (see `.env.example`). Details:
 `docs/learning/phase-9-docker.md`.
+
+## CI/CD
+
+`.github/workflows/ci.yml` runs on every push and pull request to `main`:
+
+| Job | Checks |
+|---|---|
+| `lint` | pre-commit: ruff, whitespace, YAML/TOML, large files |
+| `test` | the whole pytest suite, offline, on the locked dependencies |
+| `docker` | builds the image, starts API + dashboard with compose, checks their health |
+
+On `main`, the tested image is published to `ghcr.io/ghassenchaouch/solarops` (tags
+`latest` and the short commit SHA):
+
+```powershell
+docker pull ghcr.io/ghassenchaouch/solarops:latest
+```
+
+Dependabot opens weekly update pull requests (Python libraries, actions, base image),
+and CI checks each one. Details: `docs/learning/phase-10-cicd.md`.
 
 ## Project layout
 
