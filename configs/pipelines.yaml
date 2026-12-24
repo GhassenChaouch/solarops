@@ -17,8 +17,9 @@ replay:
   # new only if its detection day is at most this many days before today. Not 1-2 days:
   # with more data the detector can date a detection a few days back.
   new_alert_max_age_days: 7
-  output_dir: live             # under the data folder: clock, batches, expected power, alerts
-  models_subdir: replay        # under models/: the replay models
+  # Under the data folder: clock, batches, expected power, alerts and the replay models
+  # (not under models/, which is an output of the DVC train stage).
+  output_dir: live
   # Optional synthetic faults in the live stream (--inject), so a demo shows an alert.
   # One fault per site, of a random kind, starting on a random replay day.
   inject:

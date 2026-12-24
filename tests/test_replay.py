@@ -121,6 +121,19 @@ def test_old_rediscovered_events_are_not_news_and_directions_stay_apart() -> Non
     assert len(new) == 1 and len(log) == 2  # a gain is not the same alert as a loss
 
 
+def test_a_redetection_updates_only_the_closest_alert() -> None:
+    empty = pd.DataFrame(columns=ALERT_COLUMNS)
+    log, _ = merge(
+        empty, [found("partial_loss", "2022-03-01", "2022-03-02", "2022-03-10")], "2022-03-02"
+    )
+    log, _ = merge(log, [found("partial_loss", "2022-03-12", "2022-03-13")], "2022-03-13")
+    log, new = merge(log, [found("soiling", "2022-03-11", "2022-03-13")], "2022-03-14")
+    assert new.empty and len(log) == 2
+    first, second = log.sort_values("start").to_dict("records")
+    assert first["kind"] == "partial_loss" and first["end"] == pd.Timestamp("2022-03-10")
+    assert second["kind"] == "soiling" and second["start"] == pd.Timestamp("2022-03-12")
+
+
 def test_training_runs_the_stages_in_pipeline_order() -> None:
     stages = flows.pipeline_stages()
     assert stages[-2:] == ["train", "monitor"]

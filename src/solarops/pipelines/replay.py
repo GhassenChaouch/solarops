@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from solarops.config import CONFIG_DIR, Site, data_path, get_site, models_dir
+from solarops.config import CONFIG_DIR, Site, data_path, get_site
 from solarops.features.build import target_kw_per_kwp
 from solarops.models import lgbm
 from solarops.models.baseline import clearsky_kw_per_kwp, fit_scale, physics_baseline
@@ -64,12 +64,12 @@ def load_pipeline_config(path: Path = CONFIG_DIR / "pipelines.yaml") -> dict[str
 @dataclass(frozen=True)
 class ReplayPaths:
     live: Path  # clock, batches, expected power, alerts
-    models: Path  # replay models
+    models: Path  # replay models (wiped with `live` on a new replay)
 
     @classmethod
     def from_config(cls) -> "ReplayPaths":
-        cfg = load_pipeline_config()["replay"]
-        return cls(data_path("data") / cfg["output_dir"], models_dir() / cfg["models_subdir"])
+        live = data_path("data") / load_pipeline_config()["replay"]["output_dir"]
+        return cls(live, live / "models")
 
     @property
     def state(self) -> Path:
@@ -336,9 +336,9 @@ def merge_alerts(
     cause gets better over the first days (partial loss -> shading). A found alert is
     the same as a logged one of the same site and direction (a loss, or
     over-performance) if their periods overlap: the logged one is updated (cause, end,
-    size). Otherwise it is new and gets first_seen = today, but
-    only if it was detected at most `max_age_days` ago: an older "detection" is the
-    moving window rediscovering the past, not news.
+    size; if it overlaps several, only the one with the closest start). Otherwise it is
+    new and gets first_seen = today, but only if it was detected at most `max_age_days`
+    ago: an older "detection" is the moving window rediscovering the past, not news.
     """
     log = existing.copy()
     new_rows = []
@@ -362,8 +362,12 @@ def merge_alerts(
         }
         detected = pd.Timestamp(alert["detected"])
         if overlap.any():
+            # update only the closest logged alert: updating every overlapping one
+            # would give several problems the same end and size
+            gap = (pd.to_datetime(log.loc[overlap, "start"]) - start).abs()
+            closest = gap.idxmin()
             for column, value in values.items():
-                log.loc[overlap, column] = value
+                log.loc[closest, column] = value
         elif max_age_days is not None and detected < pd.Timestamp(today) - pd.Timedelta(
             days=max_age_days
         ):
