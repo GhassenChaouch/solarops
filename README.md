@@ -5,7 +5,8 @@ fault and soiling detection, cost-aware panel-cleaning recommendations, and 48-h
 production forecasts for any location (Tunisian cities are first-class sites).
 
 > The app (data, models, monitoring, API, dashboard) is built. MLOps layer: MLflow
-> tracking and model registry done; DVC, Prefect, Docker, CI/CD and cloud come next.
+> tracking and model registry, DVC data and pipeline versioning done; Prefect, Docker,
+> CI/CD and cloud come next.
 
 ## Features
 
@@ -46,7 +47,16 @@ uv sync
 uv run python -m pytest
 ```
 
-Build everything (first run downloads data and weather: long; then cached):
+Get the data and models (DVC, from DagsHub: no download scripts, no API calls), then
+rebuild only what is out of date:
+
+```powershell
+uv run python -m dvc pull
+uv run python -m dvc repro     # build@<site> x 10 -> train -> monitor (dvc.yaml)
+```
+
+Or build everything from the sources by hand (first run downloads data and weather:
+long; then cached):
 
 ```powershell
 uv run python scripts/build_processed.py     # Phase 2: hourly data + weather
