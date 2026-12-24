@@ -1,0 +1,21 @@
+# Keep the build context small: code, configs and the lock file only.
+# Data and models are mounted at run time (DVC manages them).
+.git
+.venv
+.dvc/cache
+.dvc/tmp
+.claude
+.ruff_cache
+.pytest_cache
+**/__pycache__
+data
+models
+mlartifacts
+mlruns
+mlflow.db
+graphify-out
+notebooks
+docs
+tests
+.env
+*.log
