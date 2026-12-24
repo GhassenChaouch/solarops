@@ -3,8 +3,11 @@
 Usage (from the repo root, after scripts/build_processed.py):
     uv run python scripts/train_models.py                    # every site
     uv run python scripts/train_models.py dataprize_2107     # one site
+    uv run python scripts/train_models.py --no-track         # without MLflow
 
-Writes models/ (see src/solarops/models/train.py).
+Writes models/ (see src/solarops/models/train.py). By default it also logs every model
+to MLflow and registers the served ones (src/solarops/models/tracking.py). See the runs:
+    uv run python -m mlflow ui --backend-store-uri sqlite:///mlflow.db
 """
 
 import sys
@@ -51,5 +54,21 @@ def summary(all_metrics: dict) -> None:
         print(pd.DataFrame(rows).to_string(index=False))
 
 
+def main(args: list[str]) -> None:
+    track = "--no-track" not in args
+    site_ids = [a for a in args if not a.startswith("--")] or None
+    if not track:
+        summary(train_all(site_ids))
+        return
+    from solarops.models.tracking import train_and_track
+
+    all_metrics, promotions = train_and_track(site_ids)
+    summary(all_metrics)
+    print("\nModel registry")
+    for registered, result in promotions.items():
+        state = "champion" if result["promoted"] else "kept old champion"
+        print(f"  {registered} v{result['version']} ({state}): {result['reason']}")
+
+
 if __name__ == "__main__":
-    summary(train_all(sys.argv[1:] or None))
+    main(sys.argv[1:])
