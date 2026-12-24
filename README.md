@@ -4,8 +4,8 @@ End-to-end MLOps platform for solar operations & maintenance: performance monito
 fault and soiling detection, cost-aware panel-cleaning recommendations, and 48-hour
 production forecasts for any location (Tunisian cities are first-class sites).
 
-> The app (data, models, monitoring, API, dashboard) is built. The MLOps layer (MLflow,
-> DVC, Prefect, Docker, CI/CD, cloud) comes next.
+> The app (data, models, monitoring, API, dashboard) is built. MLOps layer: MLflow
+> tracking and model registry done; DVC, Prefect, Docker, CI/CD and cloud come next.
 
 ## Features
 
@@ -50,9 +50,19 @@ Build everything (first run downloads data and weather: long; then cached):
 
 ```powershell
 uv run python scripts/build_processed.py     # Phase 2: hourly data + weather
-uv run python scripts/train_models.py        # Phase 3: models/ + metrics.json
+uv run python scripts/train_models.py        # Phase 3: models/ + metrics.json, logged to MLflow
 uv run python scripts/run_monitoring.py      # Phase 4: alerts, soiling, cleaning
 ```
+
+Every training run is logged to MLflow (local store `mlflow.db`, or the server in
+`MLFLOW_TRACKING_URI`), and the served models are registered with a `champion` alias
+that moves only to a better model. Browse runs and the registry at http://localhost:5000:
+
+```powershell
+uv run python -m mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+`--no-track` trains without MLflow. Details: `docs/learning/phase-6-mlflow.md`.
 
 Run the API and the dashboard (two terminals):
 
