@@ -1,0 +1,114 @@
+# SolarOps in containers: one image (docker/Dockerfile), one service per process.
+#
+#   docker compose up --build                       # client demo: API + dashboard
+#   docker compose --profile pipelines up --build   # + Prefect server and worker
+#   docker compose --profile mlflow up              # + MLflow UI
+#
+# data/ and models/ come from this folder (DVC: `dvc pull` first on a new machine).
+name: solarops
+
+x-app: &app
+  image: solarops:dev
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *app
+    command: ["uvicorn", "solarops.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["${API_PORT:-8000}:8000"]
+    volumes:
+      - ./data:/app/data            # read-write: the weather cache grows on new forecasts
+      - ./models:/app/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  dashboard:
+    <<: *app
+    command:
+      - streamlit
+      - run
+      - src/solarops/dashboard/app.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+    environment:
+      SOLAROPS_API_URL: http://api:8000   # the API's name on the compose network
+    ports: ["${DASHBOARD_PORT:-8501}:8501"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8501/_stcore/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  prefect-server:
+    <<: *app
+    profiles: [pipelines]
+    command: ["prefect", "server", "start", "--host", "0.0.0.0", "--port", "4200"]
+    environment:
+      # the UI unpacks its web files at start: the package folder is read-only here
+      PREFECT_UI_STATIC_DIRECTORY: /home/solarops/.prefect/ui
+      # where the browser (on the host) reaches the API
+      PREFECT_UI_API_URL: http://localhost:${PREFECT_PORT:-4200}/api
+    ports: ["${PREFECT_PORT:-4200}:4200"]
+    volumes:
+      - prefect:/home/solarops/.prefect   # flow runs and artifacts survive restarts
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:4200/api/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  worker:
+    <<: *app
+    profiles: [pipelines]
+    # training needs git + the DVC remote, and MLflow's store is on the host: both stay there
+    command: ["python", "scripts/serve_flows.py", "--no-training", "--no-track"]
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+    volumes:
+      - ./data:/app/data            # writes the replay clock, alerts and scores
+      - ./models:/app/models:ro
+    depends_on:
+      prefect-server:
+        condition: service_healthy
+    healthcheck:
+      disable: true                 # no HTTP port: Prefect shows if it is alive
+
+  mlflow:
+    <<: *app
+    profiles: [mlflow]
+    command:
+      - mlflow
+      - ui
+      - --backend-store-uri=sqlite:////app/mlstore/mlflow.db
+      - --host=0.0.0.0
+      - --port=5000
+    ports: ["${MLFLOW_PORT:-5000}:5000"]
+    volumes:
+      - ./mlflow.db:/app/mlstore/mlflow.db
+      - ./mlartifacts:/app/mlartifacts:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  prefect:
