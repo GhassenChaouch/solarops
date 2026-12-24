@@ -51,7 +51,23 @@ push / pull request ──► lint ──┐
 
 ## Results
 
-RESULTS_PLACEHOLDER
+First run, on the push of the CI commits (cold caches): **green, 5 min 7 s**.
+
+| Job | Result | Time |
+|---|---|---|
+| `lint` | passed | 16 s |
+| `test` | passed (150 tests) | 70 s |
+| `docker` | built, smoke test passed, published | 3 min 42 s |
+
+- Published: `ghcr.io/ghassenchaouch/solarops:latest` and `:sha-<commit>`. The repo is
+  public, so the image can be pulled without logging in.
+- Checked before the first push, so the first run would be green: pre-commit over all
+  files (in a container: nothing to fix), `actionlint` on the workflow (no findings),
+  and the smoke test with empty `data/` and `models/` (healthy in 18 s).
+- Dependabot opened **3 pull requests** within minutes, and CI passed on each:
+  the GitHub Actions group (8 updates), a boto3 patch, and `uv_build` 0.14. One of
+  Dependabot's own update jobs (uv) reported a failure; it still opened its pull
+  requests. Nothing is merged automatically: each one waits for a review.
 
 ## Limitations and known issues
 
