@@ -5,8 +5,8 @@ fault and soiling detection, cost-aware panel-cleaning recommendations, and 48-h
 production forecasts for any location (Tunisian cities are first-class sites).
 
 > The app (data, models, monitoring, API, dashboard) is built. MLOps layer: MLflow
-> tracking and model registry, DVC data and pipeline versioning done; Prefect, Docker,
-> CI/CD and cloud come next.
+> tracking and model registry, DVC data and pipeline versioning, Prefect flows and a
+> replay simulator done; Docker, CI/CD and cloud come next.
 
 ## Features
 
@@ -75,6 +75,24 @@ uv run python -m mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 `--no-track` trains without MLflow. Details: `docs/learning/phase-6-mlflow.md`.
 
+Daily monitoring runs as Prefect flows on a **replay** of each site's last year (the
+data is historical, so a virtual clock feeds it back one day at a time). Two terminals:
+
+```powershell
+uv run python -m prefect server start                # UI: http://127.0.0.1:4200
+```
+
+```powershell
+$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"
+uv run python scripts/run_replay.py start --inject   # new replay, one synthetic fault per site
+uv run python scripts/run_replay.py days 30          # fast-forward 30 days
+uv run python scripts/serve_flows.py                 # or: run on the schedules (daily, monthly)
+```
+
+New alerts appear on the dashboard's **Live monitoring** page (with whether each injected
+test fault was caught), in the Prefect UI (Artifacts) and in `data/live/alerts.csv`.
+Details: `docs/learning/phase-8-prefect.md`.
+
 Run the API and the dashboard (two terminals):
 
 ```powershell
@@ -97,6 +115,8 @@ root so it picks up the theme in `.streamlit/config.toml`.
 | `GET /cleaning?site_id` or `?lat&lon` | today's cleaning advice from live weather |
 | `GET /forecast?site_id` or `?lat&lon&kwp` | next 48 h of power, anywhere |
 | `POST /estimate` | yield, bill saving and payback for a quote |
+| `GET /live` | replay clock, live alert log, test-fault outcomes |
+| `GET /live/daily?site_id&days` | produced vs expected per replay day |
 
 ## Project layout
 
