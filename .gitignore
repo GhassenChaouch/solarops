@@ -24,7 +24,12 @@ htmlcov/
 !.env.example
 
 # --- Data (versioned with DVC, not git) ---
-/data/
+# Ignore the data itself but keep DVC's small pointer files (*.dvc) and the .gitignore
+# files DVC writes next to them.
+/data/**
+!/data/**/
+!/data/**/*.dvc
+!/data/**/.gitignore
 # DVC: keep .dvc files and dvc.lock committed; ignore local cache
 .dvc/cache/
 .dvc/tmp/

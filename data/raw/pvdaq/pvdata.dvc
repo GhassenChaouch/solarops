@@ -1,0 +1,6 @@
+outs:
+- md5: 4de6a7cc12ccb2165bcd92a4121df3bf.dir
+  size: 1970455954
+  nfiles: 11348
+  hash: md5
+  path: pvdata

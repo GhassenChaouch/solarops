@@ -1,0 +1,6 @@
+outs:
+- md5: 3f510aa30025f031a5de4ce9959aeea5.dir
+  size: 44838264
+  nfiles: 16
+  hash: md5
+  path: data_prize

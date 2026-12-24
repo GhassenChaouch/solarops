@@ -1,0 +1,6 @@
+outs:
+- md5: 9e4d2b32af4ee688d3ef11c8ac0d74a9.dir
+  size: 118354137
+  nfiles: 6
+  hash: md5
+  path: openmeteo
