@@ -1,6 +1,5 @@
 [core]
     autostage = true
-    remote = origin
-['remote "origin"']
-    url = https://dagshub.com/GhassenChaouch/solarops.dvc
-    auth = basic
+    remote = local
+['remote "local"']
+    url = C:/Users/ASUS/dvc-storage

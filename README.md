@@ -47,8 +47,9 @@ uv sync
 uv run python -m pytest
 ```
 
-Get the data and models (DVC, from DagsHub: no download scripts, no API calls), then
-rebuild only what is out of date:
+Get the data and models (DVC, from the remote in `.dvc/config`: for now a local folder,
+`C:/Users/ASUS/dvc-storage`; a cloud bucket comes with deployment), then rebuild only
+what is out of date:
 
 ```powershell
 uv run python -m dvc pull

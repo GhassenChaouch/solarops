@@ -12,7 +12,7 @@ code change nobody knew which of them had to run again. DVC fixes both.
 | `data/raw/pvdaq/{pvdata,data_prize,metadata}.dvc`, `data/cache/openmeteo.dvc` | **Pointer files** for the external data snapshots: a hash, a size, a file count. Committed to git; the data itself goes to DVC storage. |
 | `dvc.yaml` | **The pipeline**: 12 stages, each with its command, inputs (`deps`), settings (`params`) and outputs (`outs`). |
 | `dvc.lock` | Written by DVC after each run: the exact hash of every input and output. Committed to git. |
-| `.dvc/config` | DVC settings and the **remote** (DagsHub), where the data is pushed. |
+| `.dvc/config` | DVC settings and the **remote**, where the data is pushed (a local folder for now). |
 | `tests/test_dvc_pipeline.py` | Checks that `dvc.yaml` follows the configs (every site has a build stage, training depends on exactly the trained sites). |
 
 **The pipeline** (`uv run python -m dvc dag` draws it):
@@ -37,7 +37,7 @@ code change nobody knew which of them had to run again. DVC fixes both.
 
 ```powershell
 uv run python -m dvc repro          # run what is out of date, in order
-uv run python -m dvc push           # upload data and outputs to DagsHub
+uv run python -m dvc push           # upload data and outputs to the remote
 uv run python -m dvc pull           # on another machine: download them
 uv run python -m dvc metrics diff   # scores now vs the last commit
 ```
@@ -78,11 +78,22 @@ to MLflow. The two are linked by git: an MLflow run stores the git commit; that 
 now ignored as `/data/**` with exceptions for folders, `*.dvc` and `.gitignore` files,
 so the pointer files can be committed while the data stays out of git.
 
-**DagsHub as the remote.** A local folder would work for one laptop, but CI, a cloud
-deployment and anyone reading the portfolio need to `dvc pull` the data. DagsHub hosts
-DVC storage linked to the GitHub repo for free, shows the data and pipeline on a web
-page, and can host the MLflow server later. The login token is set with `--local`, so
-it is stored in `.dvc/config.local`, which is never committed.
+**A local folder as the remote, for now.** The plan was DagsHub (free DVC storage next
+to the GitHub repo), but it was closed to new accounts in December 2026. The remote is
+`C:/Users/ASUS/dvc-storage`, outside the project. It is a real DVC remote, a second
+copy of the data, so `dvc push`/`dvc pull` work and the switch to a cloud bucket is
+one command:
+
+```powershell
+uv run python -m dvc remote add -d -f cloud gs://<bucket>/solarops   # or s3://...
+uv run python -m dvc push
+```
+
+The cloud is chosen at the deploy step on purpose: the data should live in the same
+cloud as the deployed app (a Cloud Storage bucket for Cloud Run, for example), so it
+is moved once. Credentials for a cloud remote go in `.dvc/config.local` (set with
+`--local`), which DVC gitignores, so they are never committed. Until then, CI and other
+machines cannot `dvc pull`.
 
 **`autostage`.** DVC stages its own pointer and lock files with `git add`
 automatically, so they are not forgotten in a commit.
@@ -124,8 +135,11 @@ session, and the promotion rule kept every champion, as designed.
   is the job of the Prefect flows and scheduled jobs.
 - **Disk.** DVC keeps a copy of every tracked file in `.dvc/cache` (about 2.2 GB here).
   Hard links would avoid the copy, but they let an edited file corrupt the cache.
-- **The first push is slow** (2.3 GB over a home connection). Later pushes only send
-  the files whose hash changed.
+- **The remote is on the same laptop.** It protects against deleting `data/` or the
+  DVC cache, not against losing the disk, and nobody else can `dvc pull`. Moving it to
+  a cloud bucket is part of the deploy step.
+- **The first push to a cloud remote will be slow** (2.3 GB over a home connection).
+  Later pushes only send the files whose hash changed.
 
 ## Interview questions
 
@@ -147,7 +161,7 @@ session, and the promotion rule kept every champion, as designed.
 4. **What is in git and what is in DVC storage?**
    Git: code, configs, `dvc.yaml`, `dvc.lock`, the `*.dvc` pointer files. DVC storage:
    the raw downloads, the weather snapshot, processed data, models and monitoring
-   results. Secrets (the DagsHub token) are in neither: `.dvc/config.local`.
+   results. Secrets (a cloud remote's keys, later) are in neither: `.dvc/config.local`.
 
 5. **Why snapshot an API's responses?**
    APIs revise data and can disappear or rate-limit. Without the snapshot, the same
