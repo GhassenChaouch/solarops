@@ -4,6 +4,7 @@ The API never trains anything. It reads what the pipelines wrote:
   models/                         <site>_<model>.txt + .json   (Phase 3, models.lgbm.save)
   data/processed/<site>.parquet   hourly data with weather     (Phase 2)
   data/processed/monitoring/      alerts, cleaning backtest... (Phase 4, monitoring.run)
+  data/live/                      replay clock and alert log   (Phase 8, pipelines.replay)
 
 One Store is created at startup and shared by all requests; files are loaded on first use
 and kept in memory. Tests give the app a Store that points at small temporary folders.
@@ -19,6 +20,7 @@ import pandas as pd
 
 from solarops.config import data_path, models_dir
 from solarops.models import lgbm
+from solarops.pipelines.replay import ReplayPaths
 
 
 @dataclass
@@ -26,13 +28,19 @@ class Store:
     models: Path
     processed: Path
     monitoring: Path
+    live: Path | None = None  # the replay's folder; None: no live monitoring
     _models: dict[str, tuple[lgb.Booster, dict[str, Any]]] = field(default_factory=dict)
     _frames: dict[str, pd.DataFrame] = field(default_factory=dict)
 
     @classmethod
     def default(cls) -> "Store":
         processed = data_path("processed")
-        return cls(models=models_dir(), processed=processed, monitoring=processed / "monitoring")
+        return cls(
+            models=models_dir(),
+            processed=processed,
+            monitoring=processed / "monitoring",
+            live=ReplayPaths.from_config().live,
+        )
 
     # models -----------------------------------------------------------------------------
     def model_names(self) -> list[str]:
@@ -72,3 +80,10 @@ class Store:
         if not path.exists():
             raise FileNotFoundError(f"{name} not found: run scripts/run_monitoring.py")
         return pd.read_csv(path, **kwargs)
+
+    # live (replay) ----------------------------------------------------------------------
+    def replay_paths(self) -> ReplayPaths:
+        """Where the replay simulator writes; LookupError if no replay was started."""
+        if self.live is None or not (self.live / "state.json").exists():
+            raise LookupError("no live monitoring: start one with scripts/run_replay.py start")
+        return ReplayPaths(self.live, self.live / "models")

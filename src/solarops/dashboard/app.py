@@ -16,7 +16,7 @@ import streamlit as st
 
 from solarops.dashboard.client import ApiError, base_url, get
 from solarops.dashboard.common import TECHNICAL_KEY
-from solarops.dashboard.views import home, maintain, monitor, sell
+from solarops.dashboard.views import home, live, maintain, monitor, sell
 
 LOGO = Path(__file__).parent / "assets" / "logo.svg"
 
@@ -42,6 +42,9 @@ def main() -> None:
     st.set_page_config(page_title="SolarOps", page_icon=":material/solar_power:", layout="wide")
     st.logo(str(LOGO), size="large")
     pages = {
+        "live": st.Page(
+            live.live_page, title="Live monitoring", icon=":material/sensors:", url_path="live"
+        ),
         "fleet": st.Page(
             monitor.fleet_page, title="Fleet overview", icon=":material/map:", url_path="fleet"
         ),
@@ -84,7 +87,7 @@ def main() -> None:
     navigation = st.navigation(
         {
             "": [start],
-            "Monitor": [pages["fleet"], pages["site"], pages["alerts"]],
+            "Monitor": [pages["live"], pages["fleet"], pages["site"], pages["alerts"]],
             "Maintain": [pages["cleaning"]],
             "Sell": [pages["forecast"], pages["estimate"]],
         }

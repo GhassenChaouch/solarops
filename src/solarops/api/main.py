@@ -208,3 +208,20 @@ def estimate(request: schemas.EstimateRequest) -> dict[str, Any]:
         request.price_tnd,
         request.subsidy_tnd,
     )
+
+
+@app.get("/live", response_model=schemas.LiveStatus, tags=["live"])
+def live(store: StoreDep) -> dict[str, Any]:
+    """Live monitoring (replay simulator): virtual date, alerts as they were reported,
+    and whether the injected test faults were caught. 404 if no replay was started."""
+    return run(service.live_status, store)
+
+
+@app.get("/live/daily", response_model=list[schemas.LiveDay], tags=["live"])
+def live_daily(
+    store: StoreDep,
+    site_id: str,
+    days: Annotated[int, Query(ge=1, le=366)] = 60,
+) -> list[dict[str, Any]]:
+    """Produced vs expected energy per day, for the last `days` replay days of a site."""
+    return run(service.live_daily, store, site_or_404(site_id), days)

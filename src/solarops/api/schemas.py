@@ -180,3 +180,58 @@ class Estimate(BaseModel):
         default_factory=list, description="bill saving of each year of the life (aging panels)"
     )
     assumptions: dict[str, object]
+
+
+# --- live monitoring (replay simulator, Phase 8) ----------------------------------------
+
+
+class LiveSite(BaseModel):
+    site_id: str
+    today: date_ = Field(description="the site's current replay day (local date)")
+    day: int = Field(description="replay day number, 1 = first")
+    days_total: int
+    finished: bool
+    replay_start: date_
+    replay_end: date_
+
+
+class LiveAlert(BaseModel):
+    site_id: str
+    kind: AlertKind
+    start: date_
+    detected: date_
+    first_seen: date_ = Field(description="local date the alert was first reported")
+    replay_day: int = Field(description="replay day number it was first reported on")
+    end: date_ | None = Field(description="first day back to normal (exclusive)")
+    open: bool
+    days_to_report: int = Field(description="first_seen - start, in days")
+    mean_ratio: float = Field(description="actual / expected during the alert")
+    lost_kwh: float = Field(description="whole system; negative for over-performance")
+    lost_tnd: float = Field(description="value of lost_kwh at the STEG tariff")
+
+
+class InjectedFault(BaseModel):
+    """A synthetic fault injected into the live stream (start-replay --inject)."""
+
+    site_id: str
+    kind: AlertKind
+    start: date_
+    end: date_ = Field(description="exclusive")
+    reached: bool = Field(description="the replay has reached its start day")
+    caught: bool = Field(description="a loss alert was reported during the fault")
+    days_to_report: int | None = None
+    reported_as: AlertKind | None = None
+
+
+class LiveStatus(BaseModel):
+    day: int
+    sites: list[LiveSite]
+    alerts: list[LiveAlert] = Field(description="newest first (by replay day)")
+    test_faults: list[InjectedFault]
+
+
+class LiveDay(BaseModel):
+    date: date_ = Field(description="local date")
+    actual_kwh: float
+    expected_kwh: float
+    ratio: float = Field(description="actual / expected, over the usable hours")

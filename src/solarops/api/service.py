@@ -22,6 +22,7 @@ from solarops.models.baseline import clearsky_kw_per_kwp, physics_baseline
 from solarops.models.performance import FeatureSet, performance_features
 from solarops.monitoring import cleaning
 from solarops.monitoring.signals import daily_signal, load_monitoring_config, local_dates
+from solarops.pipelines.replay import ReplayState, read_alerts
 
 MAX_EXPECTED_DAYS = 31
 
@@ -327,3 +328,109 @@ def estimate(
     except (openmeteo.requests.RequestException, RuntimeError) as err:
         raise openmeteo.WeatherUnavailable(f"Open-Meteo archive unavailable: {err}") from err
     return {"site_id": site.id, **result}
+
+
+# --- live monitoring (replay simulator, Phase 8) ----------------------------------------
+
+REPORT_GRACE_DAYS = 7  # an alert up to a week after an injected fault still caught it
+
+
+def live_status(store: Store) -> dict[str, Any]:
+    """The replay's clock, each site's day, the alert log and how the test faults went."""
+    paths = store.replay_paths()
+    state = ReplayState.load(paths.state)
+    log = read_alerts(paths)
+    tariff = load_monitoring_config()["cleaning"]["tariff_tnd_per_kwh"]
+    sites = []
+    for site_id, window in state.sites.items():
+        start, end = date.fromisoformat(window["start"]), date.fromisoformat(window["end"])
+        total = (end - start).days + 1
+        today = state.today(site_id)
+        sites.append(
+            {
+                "site_id": site_id,
+                "today": today or (end if state.day > total else start),
+                "day": min(max(state.day, 0), total),
+                "days_total": total,
+                "finished": state.day > total,
+                "replay_start": start,
+                "replay_end": end,
+            }
+        )
+    # each site replays its own year: order by replay day, not by calendar date
+    starts = log["site"].map({s: pd.Timestamp(w["start"]) for s, w in state.sites.items()})
+    log = log.assign(replay_day=(log["first_seen"] - starts).dt.days + 1)
+    log = log[log["replay_day"] >= 1].sort_values(["replay_day", "start"], ascending=False)
+    alerts = [
+        {
+            "site_id": row.site,
+            "kind": row.kind,
+            "start": row.start.date(),
+            "detected": row.detected.date(),
+            "first_seen": row.first_seen.date(),
+            "replay_day": int(row.replay_day),
+            "end": None if pd.isna(row.end) else row.end.date(),
+            "open": bool(pd.isna(row.end)),
+            "days_to_report": (row.first_seen - row.start).days,
+            "mean_ratio": round(float(row.mean_ratio), 3),
+            "lost_kwh": round(float(row.lost_kwh), 1),
+            "lost_tnd": round(float(row.lost_kwh) * tariff, 1),
+        }
+        for row in log.itertuples()
+    ]
+    return {
+        "day": state.day,
+        "sites": sites,
+        "alerts": alerts,
+        "test_faults": [
+            injected_outcome(site_id, f, log, state) for site_id, f in state.faults.items()
+        ],
+    }
+
+
+def injected_outcome(
+    site_id: str, fault: dict[str, Any], log: pd.DataFrame, state: ReplayState
+) -> dict[str, Any]:
+    """Was this synthetic fault reported, how fast, and as what?"""
+    start, end = pd.Timestamp(fault["start"]), pd.Timestamp(fault["end"])
+    current = state.today(site_id) or date.fromisoformat(state.sites[site_id]["end"])
+    reached = state.day > 0 and pd.Timestamp(current) >= start
+    losses = log[
+        (log["site"] == site_id)
+        & (log["kind"] != "over_performance")
+        & (log["first_seen"] >= start)
+        & (log["first_seen"] < end + pd.Timedelta(days=REPORT_GRACE_DAYS))
+    ].sort_values("first_seen")
+    caught = not losses.empty
+    first = losses.iloc[0] if caught else None
+    return {
+        "site_id": site_id,
+        "kind": fault["kind"],
+        "start": start.date(),
+        "end": end.date(),
+        "reached": bool(reached),
+        "caught": caught,
+        "days_to_report": int((first["first_seen"] - start).days) if caught else None,
+        "reported_as": first["kind"] if caught else None,
+    }
+
+
+def live_daily(store: Store, site: Site, days: int) -> list[dict[str, Any]]:
+    """Produced vs expected energy per local day, for the last `days` replay days."""
+    paths = store.replay_paths()
+    path = paths.expected(site.id)
+    if not path.exists():
+        raise LookupError(f"'{site.id}' is not part of the replay")
+    daily = daily_signal(pd.read_parquet(path), site).dropna(subset=["ratio"])
+    state = ReplayState.load(paths.state)
+    today = state.today(site.id) or date.fromisoformat(state.sites[site.id]["end"])
+    daily = daily.loc[: pd.Timestamp(today)].tail(days)
+    return [
+        {
+            "date": day.date(),
+            "actual_kwh": round(float(row.actual) * site.capacity_kwp, 2),
+            "expected_kwh": round(float(row.expected) * site.capacity_kwp, 2),
+            "ratio": round(float(row.ratio), 3),
+        }
+        for day, row in daily.iterrows()
+    ]
