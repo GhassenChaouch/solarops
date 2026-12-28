@@ -8,7 +8,7 @@
 #   docker build -f docker/Dockerfile -t solarops .
 
 # --- build: install the locked dependencies with uv ----------------------------------
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
 # --- runtime: the virtualenv and the code, no build tools -----------------------------
-FROM python:3.12-slim
+FROM python:3.15-slim
 # LightGBM needs the OpenMP runtime; curl is for the health checks
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 curl \
